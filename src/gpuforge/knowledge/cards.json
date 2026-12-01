@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "note": "Card identities and unlock admission per route. Each entry cites where the value was read. 'unlock' maps route id -> admission tier: verified (route's own test), reported (user report on that route), source (listed in source, never run), none.",
+ "cards": [
+  {"pci": "10de:2684", "name": "GeForce RTX 4090", "chip": "AD102", "boot0_chipset": "0x192", "vram_gib": 24,
+   "unlock": {"ada-windows": "verified", "linux-gpu-unlock": "source", "windows-gpu-unlock": "none"}},
+  {"pci": "10de:2685", "name": "GeForce RTX 4090 D", "chip": "AD102", "boot0_chipset": "0x192", "vram_gib": 24,
+   "unlock": {"ada-windows": "none", "linux-gpu-unlock": "source", "windows-gpu-unlock": "none"}},
+  {"pci": "10de:2702", "name": "GeForce RTX 4080 SUPER", "chip": "AD103", "boot0_chipset": "0x193", "vram_gib": 16,
+   "memory": {"type": "GDDR6X", "gbps": 23, "bus_bits": 256, "nvsmi_stock_mhz": 11501},
+   "unlock": {"ada-windows": "reported", "linux-gpu-unlock": "source", "windows-gpu-unlock": "none"},
+   "reports": ["ada-windows issue #28: Gainward 4080 SUPER, B650, driver 621.01, BF16/FP32acc 92.2 -> 161.3 TFLOPS at same clocks"]},
+  {"pci": "10de:2704", "name": "GeForce RTX 4080", "chip": "AD103", "boot0_chipset": "0x193", "vram_gib": 16,
+   "unlock": {"ada-windows": "reported", "linux-gpu-unlock": "source", "windows-gpu-unlock": "none"},
+   "reports": ["ada-windows issue #8: FP16/FP32acc 92.7 -> 178.1 TFLOPS"]},
+  {"pci": "10de:2705", "name": "GeForce RTX 4070 Ti SUPER", "chip": "AD103", "boot0_chipset": "0x193", "vram_gib": 16,
+   "unlock": {"ada-windows": "source", "linux-gpu-unlock": "source", "windows-gpu-unlock": "none"}},
+  {"pci": "10de:2689", "name": "GeForce RTX 4070 Ti SUPER (AD102)", "chip": "AD102", "boot0_chipset": "0x192", "vram_gib": 16,
+   "unlock": {"ada-windows": "source", "linux-gpu-unlock": "source", "windows-gpu-unlock": "none"}},
+  {"pci": "10de:2782", "name": "GeForce RTX 4070 Ti", "chip": "AD104", "boot0_chipset": "0x194", "vram_gib": 12,
+   "unlock": {"ada-windows": "source", "linux-gpu-unlock": "source", "windows-gpu-unlock": "none"}},
+  {"pci": "10de:2783", "name": "GeForce RTX 4070 SUPER", "chip": "AD104", "boot0_chipset": "0x194", "vram_gib": 12,
+   "unlock": {"ada-windows": "source", "linux-gpu-unlock": "source", "windows-gpu-unlock": "none"}},
+  {"pci": "10de:2786", "name": "GeForce RTX 4070", "chip": "AD104", "boot0_chipset": "0x194", "vram_gib": 12,
+   "unlock": {"ada-windows": "source", "linux-gpu-unlock": "source", "windows-gpu-unlock": "none"}},
+  {"pci": "10de:2204", "name": "GeForce RTX 3090", "chip": "GA102", "vram_gib": 24,
+   "unlock": {"ada-windows": "none", "linux-gpu-unlock": "reported", "windows-gpu-unlock": "reported"}},
+  {"pci": "10de:2203", "name": "GeForce RTX 3090 Ti", "chip": "GA102", "vram_gib": 24,
+   "unlock": {"ada-windows": "none", "linux-gpu-unlock": "reported", "windows-gpu-unlock": "reported"}},
+  {"pci": "10de:2484", "name": "GeForce RTX 3070", "chip": "GA104", "vram_gib": 8,
+   "unlock": {"ada-windows": "none", "linux-gpu-unlock": "reported", "windows-gpu-unlock": "reported"}},
+  {"pci": "10de:2504", "name": "GeForce RTX 3060", "chip": "GA106", "vram_gib": 12,
+   "unlock": {"ada-windows": "none", "linux-gpu-unlock": "reported", "windows-gpu-unlock": "reported"}}
+ ],
+ "routes": {
+  "ada-windows": {"name": "gpu-unlock-for-windows (Ada UEFI pre-boot port)", "repo": "https://github.com/Zihao-Wu06/gpu-unlock-for-windows", "os": "windows", "managed": true,
+                  "source": "efi/windows/uefi/app.c Chips[] at the pinned commit; README 'Supported cards'"},
+  "linux-gpu-unlock": {"name": "Zagitta/gpu-unlock (kernel module)", "repo": "https://github.com/Zagitta/gpu-unlock", "os": "linux", "managed": false,
+                       "source": "kernel/gpu_unlock/recipes.c device table (AD103 0x2702 listed under ad10x)"},
+  "windows-gpu-unlock": {"name": "windows-GPU-UNLOCK (Ampere UEFI port)", "repo": "https://github.com/windows-GPU-UNLOCK/Windows-GPU-UNLOCK", "os": "windows", "managed": false,
+                         "source": "docs/GPU-FAMILIES.en.md: GA102/GA104/GA106 only; Ada external work recorded, not imported"}
+ }
+}

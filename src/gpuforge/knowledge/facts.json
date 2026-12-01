@@ -1,0 +1,153 @@
+{
+ "schema": 1,
+ "note": "Tier: measured (read on real hardware by this forge), source (read from a primary source file), reported (third-party report), doc (vendor/upstream documentation).",
+ "facts": [
+  {
+   "id": "unlock-no-gaming-gain",
+   "tier": "source",
+   "topic": "unlock",
+   "text": "The tensor unlock doubles FP16/BF16/TF32 tensor math with FP32 accumulate. Games, DLSS, ray tracing, FP32 CUDA, INT8/FP8/INT4 and token-by-token LLM decode do not get faster. Gaming gains come only from clock/memory/power tuning.",
+   "source": "Zagitta/gpu-unlock README 'What you get'; gpu-unlock-for-windows README 'What you get'"
+  },
+  {
+   "id": "unlock-volatile",
+   "tier": "source",
+   "topic": "unlock",
+   "text": "The unlock is lost at every power-off and restart and must be re-applied before the NVIDIA driver loads, which is why the Windows route is a UEFI boot program in front of Windows Boot Manager.",
+   "source": "gpu-unlock-for-windows README 'How it works' step 5"
+  },
+  {
+   "id": "unlock-prereqs",
+   "tier": "source",
+   "topic": "unlock",
+   "text": "Ada Windows route needs: UEFI boot, Secure Boot OFF (unsigned EFI), BitLocker/Device Encryption OFF, display connected only to the supported card, exactly one supported card, Fast Startup off recommended.",
+   "source": "gpu-unlock-for-windows README 'Requirements'"
+  },
+  {
+   "id": "unlock-recovery",
+   "tier": "source",
+   "topic": "unlock",
+   "text": "If a trial black-screens: hold power to switch off, open the firmware boot menu (F8 on ASUS), pick Windows Boot Manager, then run 'gpuforge unlock disable'. The trial permission is consumed before the attempt, so it never repeats on its own.",
+   "source": "gpu-unlock-for-windows README 'Risks'"
+  },
+  {
+   "id": "unlock-ada-windows-repro",
+   "tier": "measured",
+   "topic": "unlock",
+   "text": "gpuunlock.efi at gpu-unlock-for-windows 84c170b rebuilds byte-identical on Windows with Zig 0.15.2: SHA-256 e2780f1a0790c5684b6555480aad8a7794f7e04ffa3f54b885bceb5c539bc231, 96256 bytes.",
+   "source": "gpuforge unlock build (2026-12-01)"
+  },
+  {
+   "id": "mem-offset-units",
+   "tier": "measured",
+   "topic": "oc",
+   "text": "Memory offset units differ by tool. FireStorm MemOffset is in nvidia-smi memory MHz; NVML (and MSI Afterburner) use twice that. FireStorm +430 = NVML +860 and moved the nvidia-smi memory clock 11501 -> 11931 MHz on an RTX 4080 SUPER.",
+   "source": "gpuforge oc status vs FireStorm_DID2702.cfg (2026-12-01)"
+  },
+  {
+   "id": "cuda-p2-memory",
+   "tier": "measured",
+   "topic": "oc",
+   "text": "Under CUDA compute the driver runs the memory one step lower (P2): with a +430 FireStorm offset the memory read 11681 MHz under load vs 11931 MHz in 3D/idle P0. Compute-measured memory stability therefore sits 250 MHz below the clock games use; leave margin for games.",
+   "source": "nvidia-smi during gpuforge bench (2026-12-01)"
+  },
+  {
+   "id": "nvml-offset-range-4080s",
+   "tier": "measured",
+   "topic": "oc",
+   "text": "RTX 4080 SUPER (Zotac Trinity, VBIOS 95.03.44.00.dd, driver 621.40): NVML core offset range -1000..+1000 MHz, memory -2000..+6000 (NVML units), power limit 150..352 W, default 320 W.",
+   "source": "gpuforge oc status (2026-12-01)"
+  },
+  {
+   "id": "nvml-writes-admin",
+   "tier": "measured",
+   "topic": "oc",
+   "text": "NVML offset/power/clock-lock writes return 4 (Insufficient Permissions) from a normal user on Windows; run gpuforge oc/tune/persist from an elevated terminal. Reads work as a normal user.",
+   "source": "gpuforge oc set (2026-12-01)"
+  },
+  {
+   "id": "tdr-silent-in-cuda",
+   "tier": "measured",
+   "topic": "oc",
+   "text": "A recovered driver reset (nvlddmkm 13 + 153 in the System log) can happen in the middle of a CUDA run without the process seeing an error; the only trace in the benchmark was a throughput dip. A stability step therefore also needs the System log for its time window.",
+   "source": "gpuforge tune on an RTX 4080 SUPER, +240 MHz core step (2026-12-01)"
+  },
+  {
+   "id": "wddm-event-timing",
+   "tier": "measured",
+   "topic": "oc",
+   "text": "CUDA-event timing of short copy windows is unusable for bandwidth on a desktop: other GPU clients time-slice the GPU and one setting read 14-470 GB/s. Wall-clock windows of about 0.25 s with the median across them are stable.",
+   "source": "gpuforge tune memory phase (2026-12-01)"
+  },
+  {
+   "id": "uv-4080s-caps",
+   "tier": "measured",
+   "topic": "oc",
+   "text": "RTX 4080 SUPER at +180 core / 352 W: FP16 GEMM uncapped 111.4 TFLOPS at 330 W; capped at 2655 MHz 101.1 TFLOPS at 238 W (91 % of the speed for 72 % of the power, about 10 C cooler in a soak); 2715 MHz 103.4 at 249 W; 2775 MHz 105.8 at 277 W.",
+   "source": "evidence/rtx4080s-zotac-trinity/tune-4-undervolt-caps.json"
+  },
+  {
+   "id": "uv-by-clock-cap",
+   "tier": "doc",
+   "topic": "oc",
+   "text": "Without a curve editor, a positive core offset plus a locked maximum clock (nvidia-smi -lgc / NVML SetGpuLockedClocks) is a flat-curve undervolt: the card reaches the capped clock at the lower voltage of (cap - offset). Clock locks reset at reboot, so gpuforge persist re-applies them at logon.",
+   "source": "NVML nvmlDeviceSetGpuLockedClocks and nvmlDeviceSetClockOffsets reference"
+  },
+  {
+   "id": "gddr6x-edc",
+   "tier": "doc",
+   "topic": "oc",
+   "text": "GDDR6X retries transfers that fail error detection, and common advice is to tune memory by the bandwidth peak because bandwidth should fall before artifacts appear. Do not rely on it: see mem-bandwidth-no-warning. Tune by error checks and keep distance from the first failing step.",
+   "source": "Micron GDDR6X EDC behaviour; standard memory-OC practice"
+  },
+  {
+   "id": "result-file-zeroed-by-crash",
+   "tier": "measured",
+   "topic": "oc",
+   "text": "A result file written with rename-over but without fsync came back from a bugcheck as the right length of NUL bytes. Result files and the sweep journal are fsynced before the rename.",
+   "source": "tune-20261201-144203.json after the 2026-12-01 bugcheck"
+  },
+  {
+   "id": "logon-apply-crash-loop",
+   "tier": "measured",
+   "topic": "oc",
+   "text": "A logon task that re-applies a preset unconditionally re-applied it 65 s after a bugcheck reboot. The logon apply therefore skips itself after an unclean shutdown (Kernel-Power 41, EventLog 6008, bugcheck 1001) until re-armed.",
+   "source": ".gpuforge/logs/gpuforge.jsonl preset.apply after the 2026-12-01 bugcheck"
+  },
+  {
+   "id": "hold-load-keeps-p2",
+   "tier": "measured",
+   "topic": "oc",
+   "text": "A light CUDA copy loop (256 MiB, about 170 W) is enough to hold the memory at the P2 clock: with +500 NVML applied the card read 11501 MHz during the hold and after the tests while the load was kept up, and 11751 MHz idle.",
+   "source": "gpuforge bench worker handshake probe, 2026-12-01"
+  },
+  {
+   "id": "idle-harsher-than-compute",
+   "tier": "measured",
+   "topic": "oc",
+   "text": "A memory offset left applied after a CUDA load ends moves the memory from the P2 clock to the P0 clock, 250 nvidia-smi MHz higher. At +4000 NVML the card ran 13251 MHz under load and about 13501 MHz once idle; Windows bugchecked (0x7E) about 4 s after the load ended. Offsets under test must be lowered before the load stops.",
+   "source": "System log bugcheck 1001 and step telemetry, 2026-12-01"
+  },
+  {
+   "id": "mem-bandwidth-no-warning",
+   "tier": "measured",
+   "topic": "oc",
+   "text": "RTX 4080 SUPER memory ramp, compute load: copy bandwidth rose 580 -> 691 GB/s from +0 to +4000 NVML with no drop before failure. +3500 passed 3440 bit-exact matmul repeats and 172 pattern checks; +4000 failed 3385 of 3460 and 25 of 173. Failure is abrupt and bandwidth gives no warning.",
+   "source": "evidence/rtx4080s-zotac-trinity/tune-2-memory-to-failure-reconstructed.json"
+  },
+  {
+   "id": "windows-gpu-unlock-ampere-only",
+   "tier": "source",
+   "topic": "upstream",
+   "text": "windows-GPU-UNLOCK admits GA102/GA104/GA106 only and records external Ada work without importing it. RTX 40 owners on Windows use the Ada port instead.",
+   "source": "windows-GPU-UNLOCK docs/GPU-FAMILIES.en.md, docs/ADA-HANDOFF-SOURCE-REVIEW.en.md"
+  },
+  {
+   "id": "p2p-unlocks-are-multi-gpu-linux",
+   "tier": "source",
+   "topic": "upstream",
+   "text": "The PCIe peer-to-peer (P2P) unlocks for consumer cards (tinygrad, QuixiAI and EKI-INDRADI forks of the open kernel modules, rtx-p2p registry dwords) are Linux-only and only move data between several GPUs; a single card gains nothing. QuixiAI/nvdriver is a replacement Linux kernel driver whose Ada tensor option writes the same speed-select registers as the pre-boot unlock; its README lists Ada as not yet tested on hardware.",
+   "source": "READMEs of tinygrad/open-gpu-kernel-modules, QuixiAI/open-gpu-kernel-modules, EKI-INDRADI/open-gpu-kernel-module-ai-patch, kacper-daftcode/rtx-p2p, QuixiAI/nvdriver (read 2026-12-01)"
+  }
+ ]
+}

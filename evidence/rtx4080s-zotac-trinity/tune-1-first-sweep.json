@@ -1,0 +1,690 @@
+{
+ "label": "rtx4080s-zotac-trinity",
+ "identity": {
+  "name": "NVIDIA GeForce RTX 4080 SUPER",
+  "vbios": "95.03.44.00.dd",
+  "driver": "621.40",
+  "vram_mib": 16376,
+  "pci": {
+   "device_id": "10de:2702",
+   "vendor": "10de",
+   "device": "2702",
+   "subsystem": "19da:4702",
+   "bus_id": "00000000:01:00.0"
+  }
+ },
+ "original": {
+  "core": 110,
+  "mem": 860,
+  "power_w": 352.0
+ },
+ "steps": [
+  {
+   "phase": "mem",
+   "core": 110,
+   "mem_nvml": 0,
+   "lock_max": null,
+   "unstable": false,
+   "fp16": null,
+   "bf16": null,
+   "membw": 583.2,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 3080,
+    "mem_mismatch": 0,
+    "mem_runs": 154
+   },
+   "fp16_tel": null,
+   "membw_tel": {
+    "power_avg_w": 148.6,
+    "power_max_w": 170.1,
+    "gr_mhz_avg": 2882,
+    "mem_mhz": 11251,
+    "temp_max_c": 42
+   },
+   "errors_tel": {
+    "power_avg_w": 200.1,
+    "power_max_w": 210.7,
+    "gr_mhz_avg": 2888,
+    "mem_mhz": 11251,
+    "temp_max_c": 55
+   }
+  },
+  {
+   "phase": "mem",
+   "core": 110,
+   "mem_nvml": 500,
+   "lock_max": null,
+   "unstable": false,
+   "fp16": null,
+   "bf16": null,
+   "membw": 578.3,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 3140,
+    "mem_mismatch": 0,
+    "mem_runs": 157
+   },
+   "fp16_tel": null,
+   "membw_tel": {
+    "power_avg_w": 152.1,
+    "power_max_w": 172.4,
+    "gr_mhz_avg": 2889,
+    "mem_mhz": 11501,
+    "temp_max_c": 46
+   },
+   "errors_tel": {
+    "power_avg_w": 201.0,
+    "power_max_w": 208.5,
+    "gr_mhz_avg": 2889,
+    "mem_mhz": 11501,
+    "temp_max_c": 58
+   }
+  },
+  {
+   "phase": "mem",
+   "core": 110,
+   "mem_nvml": 1000,
+   "lock_max": null,
+   "unstable": false,
+   "fp16": null,
+   "bf16": null,
+   "membw": 609.9,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 3180,
+    "mem_mismatch": 0,
+    "mem_runs": 159
+   },
+   "fp16_tel": null,
+   "membw_tel": {
+    "power_avg_w": 154.9,
+    "power_max_w": 176.8,
+    "gr_mhz_avg": 2881,
+    "mem_mhz": 11751,
+    "temp_max_c": 48
+   },
+   "errors_tel": {
+    "power_avg_w": 204.4,
+    "power_max_w": 211.2,
+    "gr_mhz_avg": 2881,
+    "mem_mhz": 11751,
+    "temp_max_c": 59
+   }
+  },
+  {
+   "phase": "mem",
+   "core": 110,
+   "mem_nvml": 1500,
+   "lock_max": null,
+   "unstable": false,
+   "fp16": null,
+   "bf16": null,
+   "membw": 608.4,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 3180,
+    "mem_mismatch": 0,
+    "mem_runs": 159
+   },
+   "fp16_tel": null,
+   "membw_tel": {
+    "power_avg_w": 157.9,
+    "power_max_w": 180.2,
+    "gr_mhz_avg": 2875,
+    "mem_mhz": 12001,
+    "temp_max_c": 50
+   },
+   "errors_tel": {
+    "power_avg_w": 207.6,
+    "power_max_w": 215.5,
+    "gr_mhz_avg": 2880,
+    "mem_mhz": 12001,
+    "temp_max_c": 61
+   }
+  },
+  {
+   "phase": "mem",
+   "core": 110,
+   "mem_nvml": 2000,
+   "lock_max": null,
+   "unstable": false,
+   "fp16": null,
+   "bf16": null,
+   "membw": 588.1,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 3080,
+    "mem_mismatch": 0,
+    "mem_runs": 154
+   },
+   "fp16_tel": null,
+   "membw_tel": {
+    "power_avg_w": 160.4,
+    "power_max_w": 183.4,
+    "gr_mhz_avg": 2881,
+    "mem_mhz": 12251,
+    "temp_max_c": 52
+   },
+   "errors_tel": {
+    "power_avg_w": 206.9,
+    "power_max_w": 216.6,
+    "gr_mhz_avg": 2880,
+    "mem_mhz": 12251,
+    "temp_max_c": 63
+   }
+  },
+  {
+   "phase": "mem",
+   "core": 110,
+   "mem_nvml": 2500,
+   "lock_max": null,
+   "unstable": false,
+   "fp16": null,
+   "bf16": null,
+   "membw": 614.0,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 3060,
+    "mem_mismatch": 0,
+    "mem_runs": 153
+   },
+   "fp16_tel": null,
+   "membw_tel": {
+    "power_avg_w": 162.9,
+    "power_max_w": 187.1,
+    "gr_mhz_avg": 2878,
+    "mem_mhz": 12501,
+    "temp_max_c": 53
+   },
+   "errors_tel": {
+    "power_avg_w": 209.3,
+    "power_max_w": 224.1,
+    "gr_mhz_avg": 2880,
+    "mem_mhz": 12501,
+    "temp_max_c": 63
+   }
+  },
+  {
+   "phase": "mem",
+   "core": 110,
+   "mem_nvml": 3000,
+   "lock_max": null,
+   "unstable": false,
+   "fp16": null,
+   "bf16": null,
+   "membw": 613.9,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 3240,
+    "mem_mismatch": 0,
+    "mem_runs": 162
+   },
+   "fp16_tel": null,
+   "membw_tel": {
+    "power_avg_w": 163.7,
+    "power_max_w": 191.3,
+    "gr_mhz_avg": 2857,
+    "mem_mhz": 12751,
+    "temp_max_c": 54
+   },
+   "errors_tel": {
+    "power_avg_w": 216.0,
+    "power_max_w": 224.3,
+    "gr_mhz_avg": 2880,
+    "mem_mhz": 12751,
+    "temp_max_c": 64
+   }
+  },
+  {
+   "phase": "core",
+   "core": 0,
+   "mem_nvml": 2500,
+   "lock_max": null,
+   "unstable": false,
+   "fp16": 104.68,
+   "bf16": null,
+   "membw": null,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 5320,
+    "mem_mismatch": 0,
+    "mem_runs": 266
+   },
+   "fp16_tel": {
+    "power_avg_w": 291.7,
+    "power_max_w": 339.1,
+    "gr_mhz_avg": 2737,
+    "mem_mhz": 12501,
+    "temp_max_c": 76
+   },
+   "membw_tel": null,
+   "errors_tel": {
+    "power_avg_w": 220.7,
+    "power_max_w": 329.2,
+    "gr_mhz_avg": 2775,
+    "mem_mhz": 12501,
+    "temp_max_c": 76
+   }
+  },
+  {
+   "phase": "core",
+   "core": 100,
+   "mem_nvml": 2500,
+   "lock_max": null,
+   "unstable": false,
+   "fp16": 96.75,
+   "bf16": null,
+   "membw": null,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 5140,
+    "mem_mismatch": 0,
+    "mem_runs": 257
+   },
+   "fp16_tel": {
+    "power_avg_w": 276.5,
+    "power_max_w": 324.7,
+    "gr_mhz_avg": 2834,
+    "mem_mhz": 12501,
+    "temp_max_c": 76
+   },
+   "membw_tel": null,
+   "errors_tel": {
+    "power_avg_w": 220.9,
+    "power_max_w": 324.1,
+    "gr_mhz_avg": 2859,
+    "mem_mhz": 12501,
+    "temp_max_c": 75
+   }
+  },
+  {
+   "phase": "core",
+   "core": 150,
+   "mem_nvml": 2500,
+   "lock_max": null,
+   "unstable": false,
+   "fp16": 103.04,
+   "bf16": null,
+   "membw": null,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 5500,
+    "mem_mismatch": 0,
+    "mem_runs": 275
+   },
+   "fp16_tel": {
+    "power_avg_w": 293.9,
+    "power_max_w": 347.2,
+    "gr_mhz_avg": 2865,
+    "mem_mhz": 12501,
+    "temp_max_c": 78
+   },
+   "membw_tel": null,
+   "errors_tel": {
+    "power_avg_w": 229.2,
+    "power_max_w": 319.4,
+    "gr_mhz_avg": 2915,
+    "mem_mhz": 12501,
+    "temp_max_c": 76
+   }
+  },
+  {
+   "phase": "core",
+   "core": 180,
+   "mem_nvml": 2500,
+   "lock_max": null,
+   "unstable": false,
+   "fp16": 107.07,
+   "bf16": null,
+   "membw": null,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 4800,
+    "mem_mismatch": 0,
+    "mem_runs": 240
+   },
+   "fp16_tel": {
+    "power_avg_w": 298.1,
+    "power_max_w": 351.4,
+    "gr_mhz_avg": 2895,
+    "mem_mhz": 12501,
+    "temp_max_c": 79
+   },
+   "membw_tel": null,
+   "errors_tel": {
+    "power_avg_w": 216.0,
+    "power_max_w": 348.5,
+    "gr_mhz_avg": 2940,
+    "mem_mhz": 12501,
+    "temp_max_c": 78
+   }
+  },
+  {
+   "phase": "core",
+   "core": 210,
+   "mem_nvml": 2500,
+   "lock_max": null,
+   "unstable": false,
+   "fp16": 108.71,
+   "bf16": null,
+   "membw": null,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 4960,
+    "mem_mismatch": 0,
+    "mem_runs": 248
+   },
+   "fp16_tel": {
+    "power_avg_w": 302.2,
+    "power_max_w": 351.7,
+    "gr_mhz_avg": 2913,
+    "mem_mhz": 12501,
+    "temp_max_c": 79
+   },
+   "membw_tel": null,
+   "errors_tel": {
+    "power_avg_w": 222.8,
+    "power_max_w": 343.7,
+    "gr_mhz_avg": 2977,
+    "mem_mhz": 12501,
+    "temp_max_c": 79
+   }
+  },
+  {
+   "phase": "core",
+   "core": 240,
+   "mem_nvml": 2500,
+   "lock_max": null,
+   "unstable": true,
+   "fp16": 97.24,
+   "bf16": null,
+   "membw": null,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 4720,
+    "mem_mismatch": 0,
+    "mem_runs": 236
+   },
+   "fp16_tel": {
+    "power_avg_w": 284.8,
+    "power_max_w": 336.9,
+    "gr_mhz_avg": 2964,
+    "mem_mhz": 12501,
+    "temp_max_c": 76
+   },
+   "membw_tel": null,
+   "errors_tel": {
+    "power_avg_w": 214.9,
+    "power_max_w": 316.0,
+    "gr_mhz_avg": 3001,
+    "mem_mhz": 12501,
+    "temp_max_c": 75
+   },
+   "driver_events": [
+    {
+     "ProviderName": "nvlddmkm",
+     "Id": 153,
+     "t": "2026-12-01T14:27:26"
+    },
+    {
+     "ProviderName": "nvlddmkm",
+     "Id": 153,
+     "t": "2026-12-01T14:27:20"
+    },
+    {
+     "ProviderName": "nvlddmkm",
+     "Id": 153,
+     "t": "2026-12-01T14:27:19"
+    },
+    {
+     "ProviderName": "nvlddmkm",
+     "Id": 153,
+     "t": "2026-12-01T14:27:11"
+    },
+    {
+     "ProviderName": "nvlddmkm",
+     "Id": 153,
+     "t": "2026-12-01T14:27:10"
+    },
+    {
+     "ProviderName": "nvlddmkm",
+     "Id": 153,
+     "t": "2026-12-01T14:27:08"
+    },
+    {
+     "ProviderName": "nvlddmkm",
+     "Id": 13,
+     "t": "2026-12-01T14:27:08"
+    },
+    {
+     "ProviderName": "nvlddmkm",
+     "Id": 13,
+     "t": "2026-12-01T14:27:08"
+    }
+   ]
+  },
+  {
+   "phase": "core",
+   "core": 270,
+   "mem_nvml": 2500,
+   "lock_max": null,
+   "unstable": true,
+   "fp16": {
+    "error": "CUDA error: an illegal memory access was encountered\nSearch for `cudaErrorIllegalAddress' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.\nCUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be inco"
+   },
+   "bf16": null,
+   "membw": null,
+   "errors": null,
+   "fp16_tel": null,
+   "membw_tel": null,
+   "errors_tel": null
+  },
+  {
+   "phase": "uv",
+   "core": 210,
+   "mem_nvml": 2500,
+   "lock_max": null,
+   "unstable": false,
+   "fp16": 109.38,
+   "bf16": 108.24,
+   "membw": null,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 2740,
+    "mem_mismatch": 0,
+    "mem_runs": 137
+   },
+   "fp16_tel": {
+    "power_avg_w": 309.6,
+    "power_max_w": 345.1,
+    "gr_mhz_avg": 2919,
+    "mem_mhz": 12501,
+    "temp_max_c": 78
+   },
+   "membw_tel": null,
+   "errors_tel": {
+    "power_avg_w": 231.0,
+    "power_max_w": 333.4,
+    "gr_mhz_avg": 2970,
+    "mem_mhz": 12501,
+    "temp_max_c": 79
+   }
+  },
+  {
+   "phase": "uv",
+   "core": 210,
+   "mem_nvml": 2500,
+   "lock_max": 2655,
+   "unstable": false,
+   "fp16": 98.64,
+   "bf16": 98.37,
+   "membw": null,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 2640,
+    "mem_mismatch": 0,
+    "mem_runs": 132
+   },
+   "fp16_tel": {
+    "power_avg_w": 216.8,
+    "power_max_w": 238.7,
+    "gr_mhz_avg": 2649,
+    "mem_mhz": 12501,
+    "temp_max_c": 68
+   },
+   "membw_tel": null,
+   "errors_tel": {
+    "power_avg_w": 167.7,
+    "power_max_w": 219.7,
+    "gr_mhz_avg": 2655,
+    "mem_mhz": 12501,
+    "temp_max_c": 66
+   }
+  },
+  {
+   "phase": "uv",
+   "core": 210,
+   "mem_nvml": 2500,
+   "lock_max": 2715,
+   "unstable": false,
+   "fp16": 100.43,
+   "bf16": 100.59,
+   "membw": null,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 2520,
+    "mem_mismatch": 0,
+    "mem_runs": 126
+   },
+   "fp16_tel": {
+    "power_avg_w": 227.6,
+    "power_max_w": 252.3,
+    "gr_mhz_avg": 2705,
+    "mem_mhz": 12501,
+    "temp_max_c": 70
+   },
+   "membw_tel": null,
+   "errors_tel": {
+    "power_avg_w": 174.8,
+    "power_max_w": 239.3,
+    "gr_mhz_avg": 2715,
+    "mem_mhz": 12501,
+    "temp_max_c": 69
+   }
+  },
+  {
+   "phase": "uv",
+   "core": 210,
+   "mem_nvml": 2500,
+   "lock_max": 2775,
+   "unstable": false,
+   "fp16": 94.91,
+   "bf16": 98.42,
+   "membw": null,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 2720,
+    "mem_mismatch": 0,
+    "mem_runs": 136
+   },
+   "fp16_tel": {
+    "power_avg_w": 233.2,
+    "power_max_w": 260.9,
+    "gr_mhz_avg": 2761,
+    "mem_mhz": 12501,
+    "temp_max_c": 70
+   },
+   "membw_tel": null,
+   "errors_tel": {
+    "power_avg_w": 186.9,
+    "power_max_w": 258.5,
+    "gr_mhz_avg": 2775,
+    "mem_mhz": 12501,
+    "temp_max_c": 71
+   }
+  },
+  {
+   "phase": "uv",
+   "core": 210,
+   "mem_nvml": 2500,
+   "lock_max": 2835,
+   "unstable": false,
+   "fp16": 106.17,
+   "bf16": 105.36,
+   "membw": null,
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 2720,
+    "mem_mismatch": 0,
+    "mem_runs": 136
+   },
+   "fp16_tel": {
+    "power_avg_w": 267.6,
+    "power_max_w": 298.1,
+    "gr_mhz_avg": 2821,
+    "mem_mhz": 12501,
+    "temp_max_c": 75
+   },
+   "membw_tel": null,
+   "errors_tel": {
+    "power_avg_w": 200.3,
+    "power_max_w": 282.0,
+    "gr_mhz_avg": 2835,
+    "mem_mhz": 12501,
+    "temp_max_c": 75
+   }
+  }
+ ],
+ "started": "2026-12-01 14:21:57",
+ "power_w": 352.0,
+ "recommendation": {
+  "mem": {
+   "peak_gbps": 614.0,
+   "peak_at_nvml": 2500,
+   "compute_ok_nvml": 3000,
+   "recommended_nvml": 2500,
+   "recommended_firestorm": 1250
+  },
+  "core": {
+   "last_pass": 210,
+   "recommended": 180,
+   "reassessed": "2026-12-01: System log shows nvlddmkm 13/153 during the +240 step (14:27:08-14:27:34); the worker saw only a throughput dip. Superseded by the event-checked v2 sweep."
+  },
+  "uv": {
+   "uncapped_fp16": 109.38,
+   "uncapped_power_w": 309.6,
+   "caps": [
+    {
+     "cap": 2655,
+     "fp16": 98.64,
+     "power_w": 216.8,
+     "tflops_per_w": 0.455
+    },
+    {
+     "cap": 2715,
+     "fp16": 100.43,
+     "power_w": 227.6,
+     "tflops_per_w": 0.4413
+    },
+    {
+     "cap": 2775,
+     "fp16": 94.91,
+     "power_w": 233.2,
+     "tflops_per_w": 0.407
+    },
+    {
+     "cap": 2835,
+     "fp16": 106.17,
+     "power_w": 267.6,
+     "tflops_per_w": 0.3967
+    }
+   ],
+   "recommended_cap": 2835
+  }
+ },
+ "finished": "2026-12-01 14:30:14",
+ "restored": true,
+ "reassessed": true,
+ "source_file": "tune-20261201-142157.json"
+}

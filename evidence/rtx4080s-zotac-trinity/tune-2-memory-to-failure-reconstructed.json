@@ -1,0 +1,367 @@
+{
+ "label": "rtx4080s-zotac-trinity-v3",
+ "identity": {
+  "name": "NVIDIA GeForce RTX 4080 SUPER",
+  "vbios": "95.03.44.00.dd",
+  "driver": "621.40",
+  "vram_mib": 16376,
+  "pci": {
+   "device_id": "10de:2702",
+   "vendor": "10de",
+   "device": "2702",
+   "subsystem": "19da:4702",
+   "bus_id": "00000000:01:00.0"
+  }
+ },
+ "original": {
+  "core": 210,
+  "mem": 1000,
+  "power_w": 352.0
+ },
+ "started": "2026-12-01 14:42:03",
+ "power_w": 352.0,
+ "reconstructed": "the original file was zero-filled by the bugcheck (written without fsync); rebuilt from the surviving per-step result files and .gpuforge/logs/gpuforge.jsonl",
+ "aborted": "system bugcheck during the memory phase; core and undervolt phases never ran",
+ "method_note": "memory was ramped on top of core +210 with the pre-hardening tuner (offsets stayed applied between steps)",
+ "steps": [
+  {
+   "phase": "mem",
+   "core": 210,
+   "mem_nvml": 0,
+   "lock_max": null,
+   "t1": "2026-12-01T14:42:33",
+   "unstable": false,
+   "driver_events": [],
+   "membw": 579.6,
+   "membw_spread": {
+    "windows": 32,
+    "p10": 525.4,
+    "p90": 583.9
+   },
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 3020,
+    "mem_mismatch": 0,
+    "mem_runs": 151
+   },
+   "membw_tel": {
+    "power_avg_w": 156.7,
+    "power_max_w": 172.6,
+    "gr_mhz_avg": 2982,
+    "mem_mhz": 11251,
+    "temp_max_c": 50
+   },
+   "errors_tel": {
+    "power_avg_w": 201.7,
+    "power_max_w": 216.2,
+    "gr_mhz_avg": 2985,
+    "mem_mhz": 11251,
+    "temp_max_c": 61
+   }
+  },
+  {
+   "phase": "mem",
+   "core": 210,
+   "mem_nvml": 1000,
+   "lock_max": null,
+   "t1": "2026-12-01T14:43:01",
+   "unstable": false,
+   "driver_events": [],
+   "membw": 540.5,
+   "membw_spread": {
+    "windows": 32,
+    "p10": 513.3,
+    "p90": 546.6
+   },
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 3300,
+    "mem_mismatch": 0,
+    "mem_runs": 165
+   },
+   "membw_tel": {
+    "power_avg_w": 159.7,
+    "power_max_w": 174.0,
+    "gr_mhz_avg": 2989,
+    "mem_mhz": 11751,
+    "temp_max_c": 53
+   },
+   "errors_tel": {
+    "power_avg_w": 211.5,
+    "power_max_w": 218.8,
+    "gr_mhz_avg": 2980,
+    "mem_mhz": 11751,
+    "temp_max_c": 64
+   }
+  },
+  {
+   "phase": "mem",
+   "core": 210,
+   "mem_nvml": 1500,
+   "lock_max": null,
+   "t1": "2026-12-01T14:43:28",
+   "unstable": false,
+   "driver_events": [],
+   "membw": 623.5,
+   "membw_spread": {
+    "windows": 31,
+    "p10": 612.5,
+    "p90": 626.8
+   },
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 3240,
+    "mem_mismatch": 0,
+    "mem_runs": 162
+   },
+   "membw_tel": {
+    "power_avg_w": 166.9,
+    "power_max_w": 183.8,
+    "gr_mhz_avg": 2978,
+    "mem_mhz": 12001,
+    "temp_max_c": 54
+   },
+   "errors_tel": {
+    "power_avg_w": 212.0,
+    "power_max_w": 219.2,
+    "gr_mhz_avg": 2975,
+    "mem_mhz": 12001,
+    "temp_max_c": 66
+   }
+  },
+  {
+   "phase": "mem",
+   "core": 210,
+   "mem_nvml": 2000,
+   "lock_max": null,
+   "t1": "2026-12-01T14:43:55",
+   "unstable": false,
+   "driver_events": [],
+   "membw": 630.9,
+   "membw_spread": {
+    "windows": 32,
+    "p10": 550.2,
+    "p90": 638.5
+   },
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 2800,
+    "mem_mismatch": 0,
+    "mem_runs": 140
+   },
+   "membw_tel": {
+    "power_avg_w": 171.3,
+    "power_max_w": 188.3,
+    "gr_mhz_avg": 2969,
+    "mem_mhz": 12251,
+    "temp_max_c": 55
+   },
+   "errors_tel": {
+    "power_avg_w": 201.5,
+    "power_max_w": 217.3,
+    "gr_mhz_avg": 2972,
+    "mem_mhz": 12251,
+    "temp_max_c": 65
+   }
+  },
+  {
+   "phase": "mem",
+   "core": 210,
+   "mem_nvml": 2500,
+   "lock_max": null,
+   "t1": "2026-12-01T14:44:22",
+   "unstable": false,
+   "driver_events": [],
+   "membw": 537.4,
+   "membw_spread": {
+    "windows": 32,
+    "p10": 527.4,
+    "p90": 646.6
+   },
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 3180,
+    "mem_mismatch": 0,
+    "mem_runs": 159
+   },
+   "membw_tel": {
+    "power_avg_w": 167.2,
+    "power_max_w": 188.7,
+    "gr_mhz_avg": 2984,
+    "mem_mhz": 12501,
+    "temp_max_c": 56
+   },
+   "errors_tel": {
+    "power_avg_w": 216.9,
+    "power_max_w": 231.4,
+    "gr_mhz_avg": 2973,
+    "mem_mhz": 12501,
+    "temp_max_c": 68
+   }
+  },
+  {
+   "phase": "mem",
+   "core": 210,
+   "mem_nvml": 3000,
+   "lock_max": null,
+   "t1": "2026-12-01T14:44:49",
+   "unstable": false,
+   "driver_events": [],
+   "membw": 658.5,
+   "membw_spread": {
+    "windows": 31,
+    "p10": 585.6,
+    "p90": 664.8
+   },
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 3380,
+    "mem_mismatch": 0,
+    "mem_runs": 169
+   },
+   "membw_tel": {
+    "power_avg_w": 174.9,
+    "power_max_w": 192.7,
+    "gr_mhz_avg": 2987,
+    "mem_mhz": 12751,
+    "temp_max_c": 57
+   },
+   "errors_tel": {
+    "power_avg_w": 221.7,
+    "power_max_w": 229.1,
+    "gr_mhz_avg": 2980,
+    "mem_mhz": 12751,
+    "temp_max_c": 67
+   }
+  },
+  {
+   "phase": "mem",
+   "core": 210,
+   "mem_nvml": 3500,
+   "lock_max": null,
+   "t1": "2026-12-01T14:45:16",
+   "unstable": false,
+   "driver_events": [],
+   "membw": 676.9,
+   "membw_spread": {
+    "windows": 32,
+    "p10": 673.9,
+    "p90": 680.5
+   },
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 3440,
+    "mem_mismatch": 0,
+    "mem_runs": 172
+   },
+   "membw_tel": {
+    "power_avg_w": 179.0,
+    "power_max_w": 194.7,
+    "gr_mhz_avg": 2964,
+    "mem_mhz": 13001,
+    "temp_max_c": 57
+   },
+   "errors_tel": {
+    "power_avg_w": 224.9,
+    "power_max_w": 231.7,
+    "gr_mhz_avg": 2971,
+    "mem_mhz": 13001,
+    "temp_max_c": 69
+   }
+  },
+  {
+   "phase": "mem",
+   "core": 210,
+   "mem_nvml": 4000,
+   "lock_max": null,
+   "t1": "2026-12-01T14:45:44",
+   "unstable": true,
+   "driver_events": [],
+   "membw": 690.6,
+   "membw_spread": {
+    "windows": 31,
+    "p10": 686.0,
+    "p90": 699.9
+   },
+   "errors": {
+    "gemm_mismatch": 3385,
+    "gemm_runs": 3460,
+    "mem_mismatch": 25,
+    "mem_runs": 173
+   },
+   "membw_tel": {
+    "power_avg_w": 180.5,
+    "power_max_w": 197.9,
+    "gr_mhz_avg": 2962,
+    "mem_mhz": 13251,
+    "temp_max_c": 58
+   },
+   "errors_tel": {
+    "power_avg_w": 226.0,
+    "power_max_w": 232.4,
+    "gr_mhz_avg": 2973,
+    "mem_mhz": 13251,
+    "temp_max_c": 69
+   },
+   "crash": "bugcheck 0x0000007E at 14:45:49, about 4 s after this step ended. The +4000 offset was still applied with the load gone, so the memory sat at the idle P0 clock (about 13501 MHz, 250 above the 13251 MHz it was tested at)",
+   "system_events": [
+    {
+     "ProviderName": "Microsoft-Windows-WER-SystemErrorReporting",
+     "Id": 1001,
+     "t": "2026-12-01T14:46:28",
+     "msg": "The computer has rebooted from a bugcheck. The bugcheck was: 0x0000007e (0xffffffffc0000005, ...)"
+    },
+    {
+     "ProviderName": "EventLog",
+     "Id": 6008,
+     "t": "2026-12-01T14:46:28",
+     "msg": "The previous system shutdown at 2:45:49 PM was unexpected."
+    }
+   ]
+  }
+ ],
+ "recommendation": {
+  "mem": {
+   "last_pass_nvml": 3500,
+   "first_fail_nvml": 4000,
+   "recommended_nvml": 2000,
+   "recommended_firestorm": 1000,
+   "bandwidth_gbps": [
+    [
+     0,
+     579.6
+    ],
+    [
+     1000,
+     540.5
+    ],
+    [
+     1500,
+     623.5
+    ],
+    [
+     2000,
+     630.9
+    ],
+    [
+     2500,
+     537.4
+    ],
+    [
+     3000,
+     658.5
+    ],
+    [
+     3500,
+     676.9
+    ],
+    [
+     4000,
+     690.6
+    ]
+   ],
+   "rule": "last pass -1000 NVML (P2/P0 gap + margin), and 2000 below any failure"
+  }
+ },
+ "source_file": "tune-20261201-144203.json"
+}

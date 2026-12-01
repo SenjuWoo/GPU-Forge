@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ['3.10', '3.13']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: python -m pip install -e .
+      - name: Test suite
+        run: python tests/run_tests.py
+      - name: CLI smoke (no GPU)
+        shell: bash
+        run: |
+          gpuforge capabilities | python -c "import json,sys; d=json.load(sys.stdin); assert d['ok'] and len(d['data']['commands']) >= 14, d"
+          gpuforge plan "unlock tensor cores" | python -c "import json,sys; d=json.load(sys.stdin); assert d['data']['route'] == 'unlock', d"
+          gpuforge facts --grep FireStorm | python -c "import json,sys; d=json.load(sys.stdin); assert d['data']['facts'], d"
+          gpuforge card --pci 10de:2702 | python -c "import json,sys; d=json.load(sys.stdin); assert d['data']['card']['chip'] == 'AD103', d"

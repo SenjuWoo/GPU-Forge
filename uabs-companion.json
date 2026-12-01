@@ -1,0 +1,13 @@
+{
+ "schema": 1,
+ "id": "gpu-forge",
+ "entry": {
+  "repository": "https://github.com/SenjuWoo/GPU-Forge",
+  "install": "Install.ps1 (venv + launcher on PATH + skill)",
+  "markers": ["src/gpuforge/cli.py", "gpuforge.cmd"],
+  "doctor": ["gpuforge", "doctor"],
+  "launchers": ["gpuforge.cmd", "START-HERE.bat"],
+  "capabilities": ["gpuforge", "capabilities"],
+  "platforms": ["windows"]
+ }
+}

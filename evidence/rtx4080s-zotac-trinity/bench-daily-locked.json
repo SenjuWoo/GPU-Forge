@@ -1,0 +1,66 @@
+{
+ "label": "daily-applied",
+ "torch": "2.14.1+cu130",
+ "cuda": "13.0",
+ "gpu": "NVIDIA GeForce RTX 4080 SUPER",
+ "t": "2026-12-01 15:32:21",
+ "fp16": 111.14,
+ "fp16_tel": {
+  "power_avg_w": 282.4,
+  "power_max_w": 351.1,
+  "gr_mhz_avg": 2833,
+  "mem_mhz": 12001,
+  "temp_max_c": 79
+ },
+ "bf16": 102.84,
+ "bf16_tel": {
+  "power_avg_w": 315.1,
+  "power_max_w": 333.5,
+  "gr_mhz_avg": 2881,
+  "mem_mhz": 12001,
+  "temp_max_c": 79
+ },
+ "tf32": 52.2,
+ "tf32_tel": {
+  "power_avg_w": 325.9,
+  "power_max_w": 339.5,
+  "gr_mhz_avg": 2874,
+  "mem_mhz": 12001,
+  "temp_max_c": 81
+ },
+ "fp32": 36.19,
+ "fp32_tel": {
+  "power_avg_w": 346.2,
+  "power_max_w": 352.3,
+  "gr_mhz_avg": 2540,
+  "mem_mhz": 12001,
+  "temp_max_c": 86
+ },
+ "membw": 659.3,
+ "membw_tel": {
+  "power_avg_w": 222.8,
+  "power_max_w": 350.2,
+  "gr_mhz_avg": 2881,
+  "mem_mhz": 12001,
+  "temp_max_c": 84
+ },
+ "membw_spread": {
+  "windows": 16,
+  "p10": 634.5,
+  "p90": 666.6
+ },
+ "errors": {
+  "gemm_mismatch": 0,
+  "gemm_runs": 4220,
+  "mem_mismatch": 0,
+  "mem_runs": 211
+ },
+ "errors_tel": {
+  "power_avg_w": 224.8,
+  "power_max_w": 230.5,
+  "gr_mhz_avg": 2895,
+  "mem_mhz": 12001,
+  "temp_max_c": 70
+ },
+ "loops_done": 1
+}

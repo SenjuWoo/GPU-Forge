@@ -1,0 +1,20 @@
+{
+ "schema": 1,
+ "note": "Pins move only through a named gate: fetch the new commit, rebuild the EFI, require it to match the upstream manifest hash, re-run tests, record evidence in VALIDATION.md.",
+ "ada-windows": {
+  "repo": "https://github.com/Zihao-Wu06/gpu-unlock-for-windows",
+  "commit": "84c170b997aaa7ba143eb47d7bc455d5b2521e77",
+  "license": "GPL-2.0-only",
+  "efi_sha256": "e2780f1a0790c5684b6555480aad8a7794f7e04ffa3f54b885bceb5c539bc231",
+  "efi_size": 96256,
+  "reviewed": "2026-12-01: installer scripts reviewed (no upload, no obfuscation, no persistence beyond its boot entry/partition/HKLM key); EFI rebuilt byte-identical"
+ },
+ "zig": {
+  "version": "0.15.2",
+  "url": "https://ziglang.org/download/0.15.2/zig-x86_64-windows-0.15.2.zip",
+  "sha256": "3a0ed1e8799a2f8ce2a6e6290a9ff22e6906f8227865911fb7ddedc3cc14cb0c",
+  "size": 92614574,
+  "folder": "zig-x86_64-windows-0.15.2",
+  "license": "MIT"
+ }
+}

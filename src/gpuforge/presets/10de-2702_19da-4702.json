@@ -1,0 +1,172 @@
+{
+ "schema": 1,
+ "card": "10de:2702",
+ "board": "19da:4702",
+ "name": "NVIDIA GeForce RTX 4080 SUPER",
+ "vbios": "95.03.44.00.dd",
+ "driver": "621.40",
+ "generated": "2026-12-01 17:16:16",
+ "recommendations": {
+  "mem": {
+   "last_pass_nvml": 3000,
+   "first_fail_nvml": 4000,
+   "recommended_nvml": 2000,
+   "recommended_firestorm": 1000,
+   "bandwidth_gbps": [
+    [
+     0,
+     548.9
+    ],
+    [
+     500,
+     564.8
+    ],
+    [
+     1000,
+     577.5
+    ],
+    [
+     1500,
+     591.1
+    ],
+    [
+     2000,
+     603.1
+    ],
+    [
+     2250,
+     609.6
+    ],
+    [
+     2500,
+     614.5
+    ],
+    [
+     2750,
+     639.6
+    ],
+    [
+     3000,
+     645.9
+    ]
+   ],
+   "rule": "last pass -1000 NVML (P2/P0 gap + margin), and 2000 below any failure"
+  },
+  "core": {
+   "last_pass": 210,
+   "first_fail": 240,
+   "recommended": 180,
+   "rule": "last pass -30 MHz, and 60 below any failure"
+  },
+  "uv": {
+   "uncapped_fp16": 111.35,
+   "uncapped_power_w": 329.6,
+   "core": 180,
+   "mem_nvml": 2000,
+   "speed_floor": 0.9,
+   "caps": [
+    {
+     "cap": 2655,
+     "fp16": 101.05,
+     "power_w": 237.7,
+     "tflops_per_w": 0.4251
+    },
+    {
+     "cap": 2715,
+     "fp16": 103.42,
+     "power_w": 249.3,
+     "tflops_per_w": 0.4148
+    },
+    {
+     "cap": 2775,
+     "fp16": 105.76,
+     "power_w": 276.6,
+     "tflops_per_w": 0.3824
+    },
+    {
+     "cap": 2835,
+     "fp16": 106.0,
+     "power_w": 298.5,
+     "tflops_per_w": 0.3551
+    }
+   ],
+   "recommended_cap": 2655
+  }
+ },
+ "presets": [
+  {
+   "id": "daily",
+   "tier": "measured",
+   "use": "everyday gaming, extra margin",
+   "core_offset": 135,
+   "mem_offset_nvml": 1000,
+   "power_w": 352.0,
+   "note": "core 45 MHz below the measured pick, memory at half the measured pick: the long-term setting",
+   "evidence": "core: tune-20261201-150541.json, mem: tune-20261201-150541.json, uv: tune-20261201-151759.json",
+   "validated": {
+    "date": "2026-12-01",
+    "minutes": 1,
+    "mem_nvml_tested": 1500,
+    "file": "soak-20261201-171231.json"
+   }
+  },
+  {
+   "id": "gaming-max",
+   "tier": "measured",
+   "use": "highest measured-stable clocks for games",
+   "core_offset": 180,
+   "mem_offset_nvml": 2000,
+   "power_w": 352.0,
+   "note": "core = last pass -30 (60 below any failure); memory = last pass -1000 NVML (2000 below any failure)",
+   "evidence": "core: tune-20261201-150541.json, mem: tune-20261201-150541.json, uv: tune-20261201-151759.json",
+   "validated": {
+    "date": "2026-12-01",
+    "minutes": 3,
+    "mem_nvml_tested": 2500,
+    "file": "soak-20261201-152101.json"
+   }
+  },
+  {
+   "id": "ai-image",
+   "tier": "measured",
+   "use": "ComfyUI / SDXL / Flux / training at full speed",
+   "core_offset": 180,
+   "mem_offset_nvml": 1000,
+   "power_w": 352.0,
+   "note": "tensor throughput follows the core clock: gaming-max core with the daily memory offset",
+   "evidence": "core: tune-20261201-150541.json, mem: tune-20261201-150541.json, uv: tune-20261201-151759.json",
+   "validated": {
+    "date": "2026-12-01",
+    "minutes": 1,
+    "mem_nvml_tested": 1500,
+    "file": "soak-20261201-171345.json"
+   }
+  },
+  {
+   "id": "ai-cool",
+   "tier": "measured",
+   "use": "long AI runs, cooler and quieter: best TFLOPS per watt that keeps 90 % of the speed",
+   "core_offset": 180,
+   "mem_offset_nvml": 1000,
+   "power_w": 352.0,
+   "lock_max_mhz": 2655,
+   "note": "flat-curve undervolt: clock cap 2655 MHz at +180: 101.05 TFLOPS at 237.7 W (91 % of the speed for 72 % of the power)",
+   "evidence": "core: tune-20261201-150541.json, mem: tune-20261201-150541.json, uv: tune-20261201-151759.json",
+   "validated": {
+    "date": "2026-12-01",
+    "minutes": 1,
+    "mem_nvml_tested": 1500,
+    "file": "soak-20261201-171459.json"
+   }
+  },
+  {
+   "id": "stock",
+   "tier": "stock",
+   "use": "factory behaviour",
+   "core_offset": 0,
+   "mem_offset_nvml": 0,
+   "power_w": 320.0,
+   "note": "no offsets, default power, clocks unlocked"
+  }
+ ]
+}

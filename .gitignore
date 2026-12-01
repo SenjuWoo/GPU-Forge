@@ -1,0 +1,10 @@
+.venv/
+.gpuforge/
+__pycache__/
+*.egg-info/
+build/
+dist/
+*.log
+FIELD-REPORTS.md
+LOCAL.md
+reference/

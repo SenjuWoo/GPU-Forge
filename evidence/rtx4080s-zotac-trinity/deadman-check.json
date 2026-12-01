@@ -1,0 +1,49 @@
+{
+ "t": "2026-12-01T16:28:49",
+ "admin": true,
+ "passed": true,
+ "offsets_before": [
+  135,
+  1500
+ ],
+ "raised_seen_after_s": 35.5,
+ "stock_after_kill_s": 0.11,
+ "offsets_after_kill": [
+  0,
+  0
+ ],
+ "worker_note": {
+  "parent_gone": 20412,
+  "stock_writes": {
+   "mem": 0,
+   "core": 0,
+   "unlock": 0
+  },
+  "t": "2026-12-01T16:29:26"
+ },
+ "journal_left": {
+  "pending": {
+   "phase": "mem",
+   "core": 0,
+   "mem_nvml": 500,
+   "lock_max": null
+  }
+ },
+ "absorbed": {
+  "crashed": false,
+  "pending": {
+   "phase": "mem",
+   "core": 0,
+   "mem_nvml": 500,
+   "lock_max": null
+  }
+ },
+ "limits_after": {
+  "mem_fail_nvml": null,
+  "core_fail": null
+ },
+ "offsets_restored": [
+  135,
+  1500
+ ]
+}

@@ -1,0 +1,20 @@
+---
+name: gpu-forge
+description: Use for NVIDIA GeForce work on Windows with the gpuforge CLI - tensor-core unlock (RTX 40 via a pinned, reproducibly rebuilt UEFI port), measured overclock/undervolt tuning, presets (including Zotac FireStorm profile slots), GPU benchmarks and stability evidence. Use when the user asks to unlock FP16/BF16 speed, overclock, undervolt, tune for gaming or AI image generation, or check GPU stability.
+---
+
+# GPU-Forge
+
+Run `gpuforge doctor`, then `gpuforge plan "<request>"`, and follow the route it returns. Every command prints
+one JSON object; read `errors[].fix`.
+
+- The unlock speeds up FP16/BF16/TF32 tensor math only. Say plainly that games gain nothing from it; gaming gains come from `gpuforge tune` presets.
+- Never install the unlock without `gpuforge unlock build` reporting `reproduced: true`.
+- BIOS changes, BitLocker and reboots are the user's; prepare them with `gpuforge unlock check` and hand over the exact steps from `docs/UNLOCK.md`.
+- Writes need elevation (NVML returns 4 otherwise): add `--elevate` to one command, or batch with `tools/elevated-session.ps1 -Steps "a;b;c"` (one UAC prompt either way).
+- Tuning runs toward failure by nature. Use `gpuforge tune` with its defaults (ceilings, load-gated clocks, failure memory); do not hand-apply untested offsets with `oc set`, and do not raise `--mem-max` / `--core-max` toward a recorded failure. After a crash: `gpuforge doctor`, `gpuforge events`, then tune again.
+- `gpuforge preset validate <id>` soaks a preset before you recommend it.
+- Memory offset units: NVML/Afterburner = 2 x FireStorm.
+- A preset is `measured` only with a tune file behind it; confirm in a real game and `gpuforge events`.
+
+Runbook: `AGENTS.md` in the forge root.

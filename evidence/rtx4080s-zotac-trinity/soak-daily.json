@@ -1,0 +1,96 @@
+{
+ "label": "soak daily",
+ "identity": {
+  "name": "NVIDIA GeForce RTX 4080 SUPER",
+  "vbios": "95.03.44.00.dd",
+  "driver": "621.40",
+  "vram_mib": 16376,
+  "pci": {
+   "device_id": "10de:2702",
+   "vendor": "10de",
+   "device": "2702",
+   "subsystem": "19da:4702",
+   "bus_id": "00000000:01:00.0"
+  }
+ },
+ "original": {
+  "core": 165,
+  "mem": 500,
+  "power_w": 352.0
+ },
+ "steps": [
+  {
+   "phase": "soak",
+   "core": 135,
+   "mem_nvml": 2000,
+   "lock_max": null,
+   "t0": "2026-12-01T15:27:37",
+   "t1": "2026-12-01T15:29:45",
+   "unstable": false,
+   "driver_events": [],
+   "idle_util_before": 0.0,
+   "fp16": 108.25,
+   "bf16": 91.78,
+   "membw": null,
+   "membw_spread": null,
+   "precheck": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 560,
+    "mem_mismatch": 0,
+    "mem_runs": 28
+   },
+   "errors": {
+    "gemm_mismatch": 0,
+    "gemm_runs": 14600,
+    "mem_mismatch": 0,
+    "mem_runs": 730
+   },
+   "worker": null,
+   "hold_tel": {
+    "power_avg_w": 126.6,
+    "power_max_w": 189.7,
+    "gr_mhz_avg": 2872,
+    "mem_mhz": 12251,
+    "temp_max_c": 56
+   },
+   "fp16_tel": {
+    "power_avg_w": 340.3,
+    "power_max_w": 351.9,
+    "gr_mhz_avg": 2847,
+    "mem_mhz": 12251,
+    "temp_max_c": 83
+   },
+   "membw_tel": null,
+   "errors_tel": {
+    "power_avg_w": 217.7,
+    "power_max_w": 346.9,
+    "gr_mhz_avg": 2895,
+    "mem_mhz": 12251,
+    "temp_max_c": 82
+   }
+  }
+ ],
+ "started": "2026-12-01 15:27:33",
+ "soak": {
+  "preset": "daily",
+  "core": 135,
+  "mem_nvml_tested": 2000,
+  "mem_nvml_preset": 1500,
+  "lock_max": null,
+  "minutes": 2,
+  "passed": true,
+  "errors": {
+   "gemm_mismatch": 0,
+   "gemm_runs": 14600,
+   "mem_mismatch": 0,
+   "mem_runs": 730
+  },
+  "fp16": 108.25,
+  "power_avg_w": 340.3,
+  "temp_max_c": 82,
+  "driver_events": []
+ },
+ "finished": "2026-12-01 15:29:45",
+ "restored": true,
+ "source_file": "soak-20261201-152733.json"
+}

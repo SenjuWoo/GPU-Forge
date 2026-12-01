@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gpu-forge"
+dynamic = ["version"]
+description = "NVIDIA GeForce tensor-core unlock on Windows, measured overclock/undervolt tuning and presets, from one JSON CLI"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "GPU-Forge contributors"}]
+dependencies = []
+
+[project.scripts]
+gpuforge = "gpuforge.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "gpuforge.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+gpuforge = ["knowledge/*.json", "presets/*.json"]
