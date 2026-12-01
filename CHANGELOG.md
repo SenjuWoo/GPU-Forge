@@ -33,6 +33,11 @@ First release.
 - `preset validate <id>`: fixed-point soak with the memory 500 NVML above the preset (the clock a game uses).
 - `persist run`: the logon apply skips itself after an unclean shutdown or an unfinished sweep, until re-armed.
 - `--elevate` on any command: one UAC prompt, result relayed as the same JSON document.
+- One-step install: `START-HERE.bat` (or `Install.ps1 -Full`) installs the command and every part the PC can use.
+  `gpuforge setup` reports the optional parts and adds them: a private CUDA PyTorch environment for `bench` and
+  `tune` when no other Python has it (`--torch`), and the pinned Zig, upstream source and rebuilt, hash-checked
+  EFI for the unlock (`--unlock`). `doctor` reports which PyTorch it will use.
+- Release archive built from the tagged commit by `git archive`, published with its SHA-256.
 - `events` also lists bugchecks (1001), Kernel-Power 41 and unexpected shutdowns (6008).
 - Benchmark worker (FP16/BF16/TF32/FP32 GEMM, median copy bandwidth, bit-exact repeat check, NVML telemetry)
   running under any CUDA torch Python (ComfyUI's is found through comfy-forge).

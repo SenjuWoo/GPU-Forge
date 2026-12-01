@@ -283,6 +283,29 @@ def c_unlock(a, out):
     return r
 
 
+@command("setup", "optional parts: CUDA PyTorch for bench/tune and the verified unlock build (no boot changes)")
+def c_setup(a, out):
+    from . import setup
+    st = setup.status()
+    feat = {f["feature"]: f for f in st["features"]}
+    want = [k for k, on in (("torch", a.torch or (a.all and not feat["torch"]["ready"])),
+                            ("unlock", a.unlock or (a.all and feat["unlock"]["applicable"] and not feat["unlock"]["ready"]))) if on]
+    if a.dry_run:
+        return {"would": want, **st}
+    done = {}
+    for k in want:
+        try:
+            done[k] = setup.install_torch(force=a.force) if k == "torch" else setup.prepare_unlock()
+        except ForgeError as e:  # one part failing must not hide the other
+            out.errors.append({"message": f"{k}: {e}", "fix": e.fix})
+    if want:
+        st = setup.status()
+    for f in st["features"]:
+        if f["applicable"] and not f["ready"] and f.get("get"):
+            out.gaps.append(f"{f['feature']}: {f['detail']}. Get it with: {f['get']}")
+    return {"done": done, **st}
+
+
 @command("results", "list saved bench/tune results")
 def c_results(a, out):
     from .util import sub
@@ -378,6 +401,12 @@ def build_parser():
             sub_p.add_argument("--confirm", action="store_true", help="required: this changes boot configuration")
             sub_p.add_argument("--dry-run", action="store_true")
 
+    sp = s.add_parser("setup", help=COMMANDS["setup"][1])
+    sp.add_argument("--torch", action="store_true", help="private environment with CUDA PyTorch (large download)")
+    sp.add_argument("--unlock", action="store_true", help="pinned Zig + upstream, rebuilt and hash-checked EFI")
+    sp.add_argument("--all", action="store_true", help="every part this PC can use and does not have yet")
+    sp.add_argument("--force", action="store_true", help="reinstall PyTorch even if the environment works")
+    sp.add_argument("--dry-run", action="store_true")
     sp = s.add_parser("results", help=COMMANDS["results"][1])
     sp.add_argument("--limit", type=int, default=20)
     return p

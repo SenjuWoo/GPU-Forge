@@ -29,6 +29,8 @@
   on record at +240), undervolt caps at +180.
 - Presets `daily` +135/+1000, `gaming-max` +180/+2000, `ai-image` +180/+1000, `ai-cool` +180/+1000 cap 2655 MHz,
   `stock`; all four tuned presets passed their soak. Shipped in `src/gpuforge/presets/10de-2702_19da-4702.json`.
+- One-step install: `START-HERE.bat` / `Install.ps1 -Full`, `gpuforge setup` for CUDA PyTorch and the verified
+  unlock build, release archive from `tools/build_release.py`.
 - Upstream docs PR windows-GPU-UNLOCK#557 (RTX 40 status row, EN + KO), open.
 
 ## Next

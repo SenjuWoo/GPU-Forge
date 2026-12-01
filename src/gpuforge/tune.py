@@ -502,8 +502,7 @@ class Sweep:
 
 def _need_torch(deps):
     if not (deps or {}).get("runner") and not bench.find_torch_python():
-        raise ForgeError("no Python with CUDA torch found",
-                         "set GPUFORGE_TORCH_PYTHON to a python.exe that has torch+CUDA (ComfyUI's python_embeded works)", 3)
+        raise ForgeError("no Python with CUDA torch found", bench.NO_TORCH_FIX, 3)
 
 
 def _stopped(r):

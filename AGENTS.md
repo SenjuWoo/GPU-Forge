@@ -12,7 +12,9 @@ gpuforge plan "<what the user asked for>"
 gpuforge card                      # this card's unlock admission per route
 ```
 
-Not installed? `gpuforge.cmd <command>` runs from the checkout; `Install.ps1` puts `gpuforge` on PATH.
+Not installed? `gpuforge.cmd <command>` runs from the checkout; `Install.ps1 -Full` puts `gpuforge` on PATH and adds
+the optional parts. `gpuforge setup` reports what is ready (CUDA PyTorch for `bench`/`tune`, the verified unlock
+build) and `gpuforge setup --all` adds what is missing.
 
 ## The loops
 

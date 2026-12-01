@@ -34,19 +34,32 @@ does two separate jobs and keeps them apart, because they help different things:
 
 ## Install
 
-Requirements: Windows 10/11, Python 3.10+, an NVIDIA driver. Benchmarks and tuning also need a Python with CUDA
-PyTorch (ComfyUI's embedded Python works; set `GPUFORGE_TORCH_PYTHON` if it is not found).
+Requirements: Windows 10/11, Python 3.10+ and an NVIDIA driver.
 
-Download the source zip from the [latest release](https://github.com/SenjuWoo/GPU-Forge/releases/latest), extract it, and run `START-HERE.bat`. Or:
+1. Download the `gpu-forge` zip from the [latest release](https://github.com/SenjuWoo/GPU-Forge/releases/latest) and extract it anywhere.
+2. Double-click `START-HERE.bat`.
+
+That puts the `gpuforge` command on your PATH and adds every part this PC can use:
+
+| Part | Needed for | Installed |
+|---|---|---|
+| `gpuforge` command | everything | always |
+| PyTorch with CUDA (about 2.7 GB, asks first) | `bench`, `tune`, `preset validate` | only when no Python with CUDA PyTorch is found; a ComfyUI install is used as it is |
+| verified unlock build (about 100 MB) | the tensor unlock | only on a card the unlock route admits; nothing on the PC is changed |
+| agent skill | AI coding agents that drive the forge | when an agent home folder exists |
+
+From a clone, or to pick the parts yourself:
 
 ```powershell
 git clone https://github.com/SenjuWoo/GPU-Forge
 cd GPU-Forge
-.\Install.ps1 -Skills     # venv + 'gpuforge' on your PATH + agent skill (or run .\gpuforge.cmd without installing)
+.\Install.ps1 -Full      # what START-HERE.bat runs; or any of -Skills -Torch -Unlock (-Yes skips the download question)
+gpuforge setup           # what is ready, what is missing, and the command that adds it
 gpuforge doctor
 ```
 
-`Uninstall.ps1` removes the launcher, the PATH entry and the skill copies, and keeps `.venv` and `.gpuforge`.
+`gpuforge.cmd <command>` runs from the folder without installing. `Uninstall.ps1` removes the launcher, the PATH
+entry and the skill copies, and keeps `.venv` and `.gpuforge` (results, the PyTorch environment, backups).
 
 ## A two-minute tour
 
@@ -75,7 +88,7 @@ Nothing is flashed and the NVIDIA driver is untouched.
 
 ```powershell
 gpuforge card                          # is this card admitted, and on which route?
-gpuforge unlock setup                  # pinned Zig + pinned upstream commit
+gpuforge setup --unlock                # pinned Zig + pinned upstream commit + rebuilt, hash-checked EFI
 gpuforge unlock build                  # reproduced: true, or nothing gets installed
 # you: BIOS Secure Boot off, Fast Startup off, BitLocker off, one monitor on the NVIDIA card
 gpuforge unlock check                  # elevated: every prerequisite with its fix
@@ -149,6 +162,7 @@ FP16 column on top of this.
 | `persist status / install / run / remove` | re-apply a preset at logon; skipped after an unclean shutdown |
 | `events [--hours n]` | driver resets, bugchecks, unclean shutdowns and WHEA errors from the System log |
 | `unlock setup / fetch / build / check / install / trial / enable / disable / status / logs / reenroll / uninstall` | the tensor unlock |
+| `setup [--torch] [--unlock] [--all]` | optional parts: CUDA PyTorch for `bench`/`tune`, the verified unlock build; without a switch it reports what is ready |
 | `capabilities` | every command in this version, generated from the parser |
 
 Any command takes `--pretty` (indented JSON) and `--elevate` (run it elevated behind one UAC prompt).

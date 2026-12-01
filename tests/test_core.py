@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from gpuforge import __version__, cli, knowledge, presets, unlock  # noqa: E402
+from gpuforge import __version__, bench, cli, knowledge, presets, setup, unlock  # noqa: E402
 from gpuforge.util import load_json  # noqa: E402
 
 
@@ -44,7 +44,7 @@ class Contract(unittest.TestCase):
     def test_capabilities_generated(self):
         code, d = run_cli("capabilities")
         names = {c["command"] for c in d["data"]["commands"]}
-        self.assertTrue({"doctor", "plan", "facts", "oc", "tune", "preset", "unlock", "bench", "persist"} <= names)
+        self.assertTrue({"doctor", "plan", "facts", "oc", "tune", "preset", "unlock", "bench", "persist", "setup"} <= names)
         tn = next(c for c in d["data"]["commands"] if c["command"] == "tune")
         self.assertTrue({"--mem-max", "--core-max"} <= set(tn["options"]))
         unl = next(c for c in d["data"]["commands"] if c["command"] == "unlock")
@@ -132,6 +132,109 @@ class Unlock(unittest.TestCase):
         self.assertEqual(unlock.parse_json_tail(txt)[0]["status"], "pass")
         real = '14:31:00 [INFO] analysing S:...\n@@JSON@@[{"name":"Secure Boot off","status":"fail","detail":"on"}]\n'
         self.assertEqual(unlock.parse_json_tail(real)[0]["name"], "Secure Boot off")
+
+
+
+class Setup(unittest.TestCase):
+    """The optional-parts installer with pip and the CUDA probe replaced: no network, no GPU."""
+
+    def setUp(self):
+        import os
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old = os.environ.get("GPUFORGE_HOME")
+        os.environ["GPUFORGE_HOME"] = self.tmp.name
+        os.environ.pop("GPUFORGE_TORCH_INDEX", None)
+        self.calls = []
+        bench.find_torch_python.cache_clear()
+
+    def tearDown(self):
+        import os
+        if self.old is None:
+            os.environ.pop("GPUFORGE_HOME", None)
+        else:
+            os.environ["GPUFORGE_HOME"] = self.old
+        bench.find_torch_python.cache_clear()
+        self.tmp.cleanup()
+
+    def runner(self, fail_pip=()):
+        import types
+
+        def run(cmd, **kw):
+            self.calls.append(cmd)
+            if "venv" in cmd:
+                py = bench.forge_torch_python()
+                py.parent.mkdir(parents=True)
+                py.write_text("", encoding="utf-8")
+                return types.SimpleNamespace(returncode=0)
+            return types.SimpleNamespace(returncode=1 if cmd[-1].rsplit("/", 1)[-1] in fail_pip or cmd[cmd.index("--index-url") + 1].rsplit("/", 1)[-1] in fail_pip else 0)
+        return run
+
+    def pips(self):
+        return [c for c in self.calls if "pip" in c]
+
+    def test_first_working_build_wins(self):
+        r = setup.install_torch(run=self.runner(), has=lambda py: len(self.pips()) > 0, gpu_name="NVIDIA GeForce RTX 4080 SUPER")
+        self.assertTrue(r["installed"])
+        self.assertTrue(r["index"].endswith("/cu126"))
+        self.assertEqual(len(self.pips()), 1)
+        self.assertNotIn("--force-reinstall", self.pips()[0])
+        self.assertEqual(r["python"], str(bench.forge_torch_python()))
+
+    def test_next_build_when_pip_fails_or_cuda_is_not_seen(self):
+        r = setup.install_torch(run=self.runner(fail_pip={"cu126"}), has=lambda py: len(self.pips()) >= 3, gpu_name="x")
+        self.assertEqual([t["index"].rsplit("/", 1)[-1] for t in r["tried"]], ["cu126", "cu128", "cu130"])
+        self.assertEqual([(t["pip_exit"], t["cuda"]) for t in r["tried"]], [(1, False), (0, False), (0, True)])
+        self.assertIn("--force-reinstall", self.pips()[2], "a build that is in place but does not work must be replaced")
+
+    def test_no_working_build_is_an_error_with_a_way_out(self):
+        with self.assertRaises(setup.ForgeError) as e:
+            setup.install_torch(run=self.runner(), has=lambda py: False, gpu_name="x")
+        self.assertIn("GPUFORGE_TORCH_PYTHON", e.exception.fix)
+
+    def test_build_order_follows_the_card_and_the_override(self):
+        import os
+        self.assertEqual(setup.index_order("NVIDIA GeForce RTX 5090")[0], "cu128")
+        self.assertEqual(setup.index_order("NVIDIA GeForce RTX 3080")[0], "cu126")
+        os.environ["GPUFORGE_TORCH_INDEX"] = "cu134"
+        try:
+            self.assertEqual(setup.index_order("NVIDIA GeForce RTX 3080"), ("cu134",))
+        finally:
+            os.environ.pop("GPUFORGE_TORCH_INDEX")
+
+    def test_present_environment_is_left_alone(self):
+        py = bench.forge_torch_python()
+        py.parent.mkdir(parents=True)
+        py.write_text("", encoding="utf-8")
+        r = setup.install_torch(run=self.runner(), has=lambda p: True, gpu_name="x")
+        self.assertEqual((r["installed"], self.calls), (False, []))
+
+    def test_forge_environment_is_found_before_other_pythons(self):
+        py = bench.forge_torch_python()
+        py.parent.mkdir(parents=True)
+        py.write_text("", encoding="utf-8")
+        real = bench._has_torch
+        bench._has_torch = lambda p: True
+        try:
+            self.assertEqual(bench.find_torch_python(), {"python": str(py), "source": "forge"})
+        finally:
+            bench._has_torch = real
+
+    def test_status_and_dry_run(self):
+        real_find, real_card = bench.find_torch_python, setup._card
+        bench.find_torch_python = lambda: None
+        setup._card = lambda: ({"name": "NVIDIA GeForce RTX 4080 SUPER", "pci": {"device_id": "10de:2702"}}, "reported")
+        try:
+            code, d = run_cli("setup", "--all", "--dry-run")
+            feats = {f["feature"]: f for f in d["data"]["features"]}
+            self.assertEqual((code, d["data"]["would"]), (0, ["torch", "unlock"]))
+            self.assertFalse(feats["torch"]["ready"] or feats["unlock"]["ready"])
+            self.assertIn("setup --torch", feats["torch"]["get"])
+            setup._card = lambda: ({"name": "NVIDIA GeForce GTX 1080", "pci": {"device_id": "10de:1b80"}}, None)
+            code, d = run_cli("setup", "--all", "--dry-run")
+            self.assertEqual(d["data"]["would"], ["torch"], "the unlock build is only prepared for a card a route admits")
+        finally:
+            bench.find_torch_python, setup._card = real_find, real_card
 
 
 if __name__ == "__main__":

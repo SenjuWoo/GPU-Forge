@@ -1,16 +1,22 @@
 [CmdletBinding()]
 param(
+  [switch]$Full,      # everything this PC can use: -Skills, plus -Torch and -Unlock where they apply and are missing
+  [switch]$Skills,    # copy the agent skill into the agent homes that exist
+  [switch]$Torch,     # private CUDA PyTorch environment for bench/tune (about 2.7 GB download)
+  [switch]$Unlock,    # pinned Zig + upstream source + rebuilt, hash-checked EFI (no boot changes)
+  [switch]$Yes,       # do not ask before the PyTorch download
   [switch]$SkipTests,
-  [switch]$DryRun,
-  [switch]$Skills
+  [switch]$DryRun
 )
-# Installs GPU-Forge for the current user: .venv + editable install, one launcher on the user PATH,
-# optional agent skill copy (-Skills). A second run converges; Uninstall.ps1 removes only what this adds.
-# .gpuforge\ (results, upstream checkout, backups, logs) is never touched.
+# Installs GPU-Forge for the current user: .venv + editable install and one launcher on the user PATH.
+# Optional parts are added by switch, or all at once with -Full (what START-HERE.bat runs).
+# A second run converges; Uninstall.ps1 removes only what this adds.
+# .gpuforge\ (results, PyTorch environment, upstream checkout, backups, logs) is never removed.
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 if (-not $root) { $root = (Get-Location).Path }
-$state = Join-Path $env:LOCALAPPDATA 'GPUForge'
+# GPUFORGE_INSTALL_STATE moves the launcher folder (used to test an install without touching a real one)
+if ($env:GPUFORGE_INSTALL_STATE) { $state = $env:GPUFORGE_INSTALL_STATE } else { $state = Join-Path $env:LOCALAPPDATA 'GPUForge' }
 $binDir = Join-Path $state 'bin'
 $launcher = Join-Path $binDir 'gpuforge.cmd'
 $skillSrc = Join-Path $root 'skills\gpu-forge'
@@ -18,6 +24,7 @@ $skillTargets = @(
   (Join-Path $env:USERPROFILE '.claude\skills'),
   (Join-Path $env:USERPROFILE '.agents\skills')
 ) | Where-Object { Test-Path $_ }
+if ($Full) { $Skills = $true }
 
 Write-Host '== GPU-Forge install =='
 Write-Host "root: $root"
@@ -26,11 +33,14 @@ if ($DryRun) {
   Write-Host "  venv:     $root\.venv (pip install -e this folder)"
   Write-Host "  launcher: $launcher (added once to the user PATH)"
   if ($Skills) { foreach ($t in $skillTargets) { Write-Host "  agent skill: $t\gpu-forge" } }
+  if ($Full) { Write-Host '  optional: CUDA PyTorch if no Python with it is found (asks first, about 2.7 GB); verified unlock build on a supported RTX 40 card (about 100 MB)' }
+  if ($Torch) { Write-Host "  PyTorch:  $root\.gpuforge\torch (about 2.7 GB download)" }
+  if ($Unlock) { Write-Host "  unlock:   pinned Zig + upstream source + rebuilt EFI under $root\.gpuforge (no boot changes)" }
   return
 }
 
 $py = Get-Command python -ErrorAction SilentlyContinue
-if (-not $py) { throw 'Python 3.10+ was not found on PATH. Install it from python.org and run this again.' }
+if (-not $py) { throw 'Python 3.10+ was not found on PATH. Install it from python.org (tick "Add python.exe to PATH") and run this again.' }
 & $py.Source -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)"
 if ($LASTEXITCODE -ne 0) { throw 'Python 3.10 or newer is required.' }
 
@@ -43,12 +53,13 @@ if (-not (Test-Path $vpy)) {
 & $vpy -m pip install --disable-pip-version-check --quiet -e $root
 if ($LASTEXITCODE -ne 0) { throw "pip install failed ($LASTEXITCODE)" }
 
-if (-not $SkipTests) {
-  & $vpy (Join-Path $root 'tests\run_tests.py')
+$tests = Join-Path $root 'tests\run_tests.py'
+if (-not $SkipTests -and (Test-Path $tests)) {   # the release archive ships without the test suite
+  & $vpy $tests
   if ($LASTEXITCODE -ne 0) { throw "tests failed ($LASTEXITCODE)" }
 }
 
-# Launcher so 'gpuforge' works from any folder; it names this checkout's venv and forge root.
+# Launcher so 'gpuforge' works from any folder; it names this folder's venv and forge root.
 New-Item -ItemType Directory -Force -Path $binDir | Out-Null
 $lines = @(
   '@echo off',
@@ -88,7 +99,54 @@ if ($Skills) {
 }
 $manifest | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $state 'install.json')
 
+$env:GPUFORGE_ROOT = $root
 & $vpy -m gpuforge version | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'gpuforge did not start after install' }
+
+# Optional parts. A part that fails is reported and does not undo the install.
+function Get-ForgeJson {
+  param([string[]]$Arguments)
+  $raw = & $vpy -m gpuforge @Arguments
+  return (($raw | Out-String) | ConvertFrom-Json)
+}
+$problems = @()
+if ($Full -or $Torch -or $Unlock) {
+  $st = Get-ForgeJson @('setup')
+  $fTorch = $st.data.features | Where-Object { $_.feature -eq 'torch' }
+  $fUnlock = $st.data.features | Where-Object { $_.feature -eq 'unlock' }
+  $doTorch = $Torch -or ($Full -and -not $fTorch.ready)
+  if ($Full -and $fTorch.ready) { Write-Host "PyTorch: using $($fTorch.detail)" }
+  if ($doTorch -and -not $Yes) {
+    $answer = Read-Host 'Benchmarks and tuning need PyTorch with CUDA. Download it now (about 2.7 GB)? [Y/n]'
+    if ($answer -match '^\s*[nN]') { $doTorch = $false; Write-Host "skipped; later: gpuforge setup --torch" }
+  }
+  if ($doTorch) {
+    Write-Host '-- PyTorch with CUDA (this takes a while) --'
+    $r = Get-ForgeJson @('setup', '--torch')
+    if ($r.ok) { Write-Host "PyTorch ready: $($r.data.done.torch.python)" }
+    else { $problems += "PyTorch: $($r.errors[0].message). Fix: $($r.errors[0].fix)" }
+  }
+  $doUnlock = $Unlock -or ($Full -and $fUnlock.applicable -and -not $fUnlock.ready)
+  if ($Full -and -not $fUnlock.applicable) { Write-Host "tensor unlock: not prepared ($($fUnlock.detail))" }
+  if ($doUnlock) {
+    Write-Host '-- verified unlock build (nothing is changed on the PC) --'
+    $r = Get-ForgeJson @('setup', '--unlock')
+    if ($r.ok) { Write-Host "unlock build reproduced: $($r.data.done.unlock.efi_sha256)" }
+    else { $problems += "unlock build: $($r.errors[0].message). Fix: $($r.errors[0].fix)" }
+  }
+}
+
 Write-Host ''
-Write-Host 'Done. Next: gpuforge doctor, gpuforge plan "<task>"'
+Write-Host '== health =='
+$doc = Get-ForgeJson @('doctor')
+foreach ($c in $doc.data.checks) {
+  if ($c.status -eq 'warn' -or $c.status -eq 'fail') {
+    Write-Host ("  [{0}] {1}: {2}" -f $c.status, $c.name, $c.detail)
+    if ($c.fix) { Write-Host ("         -> {0}" -f $c.fix) }
+  }
+}
+foreach ($p in $problems) { Write-Host "  [problem] $p" }
+Write-Host ''
+Write-Host 'Done. Open a new terminal, then: gpuforge doctor    gpuforge plan "<what you want>"'
+if ($problems.Count) { exit 2 }
+exit 0

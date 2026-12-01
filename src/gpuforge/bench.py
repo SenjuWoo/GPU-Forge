@@ -23,12 +23,26 @@ def _has_torch(py) -> bool:
         return False
 
 
+def forge_torch_python() -> Path:
+    """The private PyTorch environment that 'gpuforge setup --torch' creates."""
+    from .util import home, is_windows
+    return home() / "torch" / ("Scripts/python.exe" if is_windows() else "bin/python")
+
+
+NO_TORCH_FIX = ("run 'gpuforge setup --torch' (downloads CUDA PyTorch), or set GPUFORGE_TORCH_PYTHON to a python.exe "
+                "that has torch+CUDA (ComfyUI's python_embeded works)")
+
+
 @functools.lru_cache(maxsize=1)
 def find_torch_python():
-    """GPUFORGE_TORCH_PYTHON, then this interpreter, then comfy-forge's stack python (cached per process)."""
+    """GPUFORGE_TORCH_PYTHON, the forge's own PyTorch environment, this interpreter, then comfy-forge's
+    stack python (cached per process)."""
     cands = []
     if os.environ.get("GPUFORGE_TORCH_PYTHON"):
         cands.append(("env", os.environ["GPUFORGE_TORCH_PYTHON"]))
+    own = forge_torch_python()
+    if own.exists():
+        cands.append(("forge", str(own)))
     cands.append(("self", sys.executable))
     cf = shutil.which("comfy-forge")
     if cf:
@@ -49,8 +63,7 @@ def find_torch_python():
 def run(args: list[str], label="", out: Path | None = None, timeout=1800):
     tp = find_torch_python()
     if not tp:
-        raise ForgeError("no Python with CUDA torch found",
-                         "set GPUFORGE_TORCH_PYTHON to a python.exe that has torch+CUDA (ComfyUI's python_embeded works)", 3)
+        raise ForgeError("no Python with CUDA torch found", NO_TORCH_FIX, 3)
     out = out or (sub("results") / f"bench-{time.strftime('%Y%m%d-%H%M%S')}.json")
     out.parent.mkdir(parents=True, exist_ok=True)  # tune writes into results/steps/
     out.unlink(missing_ok=True)  # never read a stale file from an earlier run
@@ -101,8 +114,7 @@ def run_gated(args: list[str], label, out: Path, raise_fn, lower_fn, timeout=120
     """
     tp = find_torch_python()
     if not tp:
-        raise ForgeError("no Python with CUDA torch found",
-                         "set GPUFORGE_TORCH_PYTHON to a python.exe that has torch+CUDA (ComfyUI's python_embeded works)", 3)
+        raise ForgeError("no Python with CUDA torch found", NO_TORCH_FIX, 3)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.unlink(missing_ok=True)
     gate = str(out.with_suffix(""))

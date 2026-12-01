@@ -5,7 +5,7 @@ from __future__ import annotations
 import shutil
 import sys
 
-from . import knowledge, presets, unlock
+from . import bench, knowledge, presets, unlock
 from .util import ForgeError, forge_root, is_windows, load_json
 
 
@@ -26,7 +26,11 @@ def run(offline=False):
     checks.append(_c("python", "pass" if sys.version_info >= (3, 10) else "fail", sys.version.split()[0], "install Python 3.10+"))
     checks.append(_c("git", "pass" if shutil.which("git") else "warn", shutil.which("git") or "missing", "install Git (needed by 'unlock fetch')"))
     z = unlock.find_zig()
-    checks.append(_c("zig", "pass" if z else "warn", str(z) if z else "pinned Zig 0.15.2 not found", "gpuforge unlock setup"))
+    checks.append(_c("zig", "pass" if z else "warn", str(z) if z else "pinned Zig 0.15.2 not found", "gpuforge setup --unlock"))
+    tp = bench.find_torch_python()
+    checks.append(_c("torch-python", "pass" if tp else "warn",
+                     f"{tp['python']} ({tp['source']})" if tp else "no Python with CUDA PyTorch found: bench, tune and preset validate need one",
+                     "gpuforge setup --torch, or set GPUFORGE_TORCH_PYTHON"))
     # GPU
     try:
         from .nvml import Nvml

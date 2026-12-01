@@ -5,7 +5,8 @@ description: Use for NVIDIA GeForce work on Windows with the gpuforge CLI - tens
 
 # GPU-Forge
 
-Run `gpuforge doctor`, then `gpuforge plan "<request>"`, and follow the route it returns. Every command prints
+Run `gpuforge doctor`, then `gpuforge plan "<request>"`, and follow the route it returns. `gpuforge setup` lists the
+optional parts (CUDA PyTorch for `bench`/`tune`, the verified unlock build) and `gpuforge setup --all` adds them. Every command prints
 one JSON object; read `errors[].fix`.
 
 - The unlock speeds up FP16/BF16/TF32 tensor math only. Say plainly that games gain nothing from it; gaming gains come from `gpuforge tune` presets.

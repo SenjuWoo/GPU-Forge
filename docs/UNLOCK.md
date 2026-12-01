@@ -31,7 +31,8 @@ flashed and the NVIDIA driver is unmodified.
 ## Steps
 
 1. `gpuforge doctor` and `gpuforge card` - the card must be admitted (`reported` or `verified` for ada-windows).
-2. `gpuforge unlock setup` and `gpuforge unlock build` - expect `reproduced: true`.
+2. `gpuforge setup --unlock` (the installer runs it on an admitted card) - expect `reproduced: true`. The single
+   steps are `gpuforge unlock setup` and `gpuforge unlock build`.
 3. **You:** BIOS -> Secure Boot off (ASUS: Boot > Secure Boot > OS Type = Other OS). Turn Fast Startup off
    (`powercfg /h off`, elevated). BitLocker / Device Encryption must be off. One monitor, on the NVIDIA card.
 4. Elevated: `gpuforge unlock check` - every item `ok`.

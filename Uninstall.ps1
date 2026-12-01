@@ -1,11 +1,12 @@
 [CmdletBinding()]
 param()
 # Removes what Install.ps1 added: the launcher, its user PATH entry and the agent skill copies it recorded.
-# Keeps .venv and .gpuforge\ (results, upstream checkout, backups, logs). It does not touch an installed
+# Keeps .venv and .gpuforge\ (results, PyTorch environment, upstream checkout, backups, logs): delete the
+# folder to remove those. It does not touch an installed
 # unlock boot entry: remove that first with 'gpuforge unlock uninstall --confirm' (elevated).
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-$state = Join-Path $env:LOCALAPPDATA 'GPUForge'
+if ($env:GPUFORGE_INSTALL_STATE) { $state = $env:GPUFORGE_INSTALL_STATE } else { $state = Join-Path $env:LOCALAPPDATA 'GPUForge' }
 $binDir = Join-Path $state 'bin'
 $installJson = Join-Path $state 'install.json'
 

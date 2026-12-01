@@ -3,3 +3,14 @@
 *.cmd text eol=crlf
 *.bat text eol=crlf
 *.png binary
+# not part of the release archive (tools/build_release.py uses git archive)
+.github export-ignore
+.gitattributes export-ignore
+.gitignore export-ignore
+tests export-ignore
+STATE.md export-ignore
+PLAN.md export-ignore
+VALIDATION.md export-ignore
+WORKSPACE_OWNERSHIP.md export-ignore
+tools/build_release.py export-ignore
+tools/make_presentation.py export-ignore

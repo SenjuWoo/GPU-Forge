@@ -22,6 +22,7 @@ upstream contribution.
 | T9 | Unlock install + trial + A/B bench | pending (owner reboots) | T8 | cmd:gpuforge unlock status | - |
 | T10 | Upstream docs PR (RTX 40 status row) | complete | - | cmd:gh pr view 557 -R windows-GPU-UNLOCK/Windows-GPU-UNLOCK | PR #557 open |
 | T11 | Install.ps1 (venv, PATH launcher, skill) | complete | T4 | cmd:gpuforge doctor | launcher on PATH |
+| T19 | One-step install (`-Full`, `gpuforge setup`) and release archive | complete | T11 | cmd:python tools/build_release.py | fresh install from the archive, see VALIDATION.md |
 | T12 | README presentation, CI, GitHub repo | see VALIDATION.md | T7 | file:README.md | - |
 
 ## Decisions
