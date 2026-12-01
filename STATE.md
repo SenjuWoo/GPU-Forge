@@ -39,7 +39,8 @@
 - After a verified trial: file the compatibility report with the Ada port, move the card to `verified`.
 
 ## Open items
-- Unlock not installed yet (needs a BIOS change and reboots by the owner).
+- Unlock not installed on the reference card: its owner keeps Secure Boot on for kernel anti-cheat games, and the
+  unlock route needs it off (docs/UNLOCK.md, Secure Boot and anti-cheat). Deferred until an AI-only session.
 - Presets are compute-validated; the final check is a long session in a demanding game + `gpuforge events`.
 - No full multi-step sweep has run since round 1; later rounds have a one-step soak, the dead-man check and the
   offline suite behind them (see VALIDATION.md).

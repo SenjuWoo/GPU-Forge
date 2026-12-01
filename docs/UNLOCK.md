@@ -49,6 +49,14 @@ Manager**, then `gpuforge unlock disable --confirm`. The trial permission is use
 nothing repeats by itself. `gpuforge unlock uninstall --confirm` removes the boot entry and gives the
 partition space back.
 
+## Secure Boot and anti-cheat
+
+The boot program is unsigned, so Secure Boot has to be off whenever the unlock is in use, and upstream lists
+Secure Boot on as not supported. Games whose kernel anti-cheat requires Secure Boot will not start in that state.
+The unlock does not outlast a restart, so the two can alternate: `gpuforge unlock disable --confirm` and Secure
+Boot on for those games, Secure Boot off and `gpuforge unlock enable --confirm` for an AI session. Running a
+self-signed copy with Secure Boot on is untested here.
+
 ## Skip once
 
 Boot menu -> Windows Boot Manager starts Windows without the unlock.
