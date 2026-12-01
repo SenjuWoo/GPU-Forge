@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1] - 2026-12-01
+
+- `gpuforge --version` (or `-V`) prints `gpuforge <version>` and exits 0.
+- Pinned dependencies checked against upstream: the gpu-unlock-for-windows pin is its newest commit, the CI
+  actions' major tags already resolve to their newest releases, and Zig stays at 0.15.2 because the upstream EFI
+  build and its published hash are tied to it. Nothing changed.
+
 ## [0.1.0] - 2026-12-01
 
 First release.

@@ -31,6 +31,15 @@ class Version(unittest.TestCase):
 
 
 class Contract(unittest.TestCase):
+    def test_version_flag_prints_plain_text_and_exits_zero(self):
+        import io
+        from contextlib import redirect_stdout
+        for flag in ("--version", "-V"):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                code = cli.main([flag])
+            self.assertEqual((code, buf.getvalue().strip()), (0, f"gpuforge {__version__}"), flag)
+
     def test_envelope_and_exit_codes(self):
         code, d = run_cli("version")
         self.assertEqual(code, 0)

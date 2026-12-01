@@ -317,6 +317,7 @@ def c_results(a, out):
 
 def build_parser():
     p = Parser(prog="gpuforge", description="GPU-Forge: NVIDIA tensor unlock, measured tuning and presets.")
+    p.add_argument("--version", "-V", action="version", version=f"gpuforge {__version__}")
     s = p.add_subparsers(dest="cmd", required=True, parser_class=Parser)
     for name in ("version", "capabilities", "doctor"):
         s.add_parser(name, help=COMMANDS[name][1])

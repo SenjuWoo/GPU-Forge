@@ -1,14 +1,14 @@
 # STATE - GPU-Forge
 
-- **Version:** 0.1.0 (single source: `src/gpuforge/__init__.py`; mirrors VERSION, CHANGELOG, test-enforced)
+- **Version:** 0.1.1 (single source: `src/gpuforge/__init__.py`; mirrors VERSION, CHANGELOG, test-enforced)
 - **Goal:** owner forge for NVIDIA GPU work: RTX 40 tensor unlock on Windows, measured presets for the
   RTX 4080 SUPER Zotac Trinity (gaming + AI image generation), benchmarks and stability evidence.
 - **Build/run:** `python tests/run_tests.py`; `gpuforge doctor` (or `gpuforge.cmd doctor` from the checkout).
   One elevated command: add `--elevate`. Several: `tools/elevated-session.ps1 -Steps "a;b;c"` (one UAC prompt).
 - **Logs:** `.gpuforge/logs/gpuforge.jsonl`; results `.gpuforge/results/`; upstream installer log
   `%ProgramData%\GPU-Unlock\installer.log`.
-- **Last known good:** 0.1.0 (50 offline tests green, 34 of 34 safety mutations caught, doctor green on the
-  reference card, hardened sweep and four preset soaks clean).
+- **Last known good:** 0.1.1 (83 offline tests green, 67 of 67 safety mutations caught, doctor green on the
+  reference card; release archive install-tested from the published asset of 0.1.0).
 
 ## Done
 - CLI: doctor, plan, facts, card, oc, bench, tune, preset (incl. validate), persist (guarded), events, unlock,
