@@ -7,9 +7,11 @@ Reference hardware: RTX 4080 SUPER `10de:2702` subsys `19da:4702` (Zotac Trinity
 
 | Claim | Command | Result |
 |---|---|---|
-| Offline suite | `python tests/run_tests.py` | 75 tests OK (13 core, 62 safety: tuner, logon guard, real parent handshake, the real worker with torch and NVML replaced) |
+| Offline suite | `python tests/run_tests.py` | 82 tests OK (20 core, 62 safety: tuner, logon guard, real parent handshake, the real worker with torch and NVML replaced) |
 | Tests bind the safety rules | 67 single-behaviour mutations of `src/` in a scratch copy | 67 of 67 turn the suite red |
-| Install | `Install.ps1 -Skills` | venv, launcher on PATH, skill copied |
+| Install | `Install.ps1 -Full` | venv, launcher on PATH, skill copied, optional parts reported ready |
+| Fresh install from the release archive | archive extracted into a temp folder with a space in its path; `Install.ps1 -Torch -Unlock -Yes`, then `gpuforge setup`, `gpuforge bench --quick` through the launcher, then `Uninstall.ps1` | PyTorch 2.14.1+cu126 downloaded and used by the benchmark (FP16 107.5 TFLOPS, 0 wrong results); EFI rebuilt to the pinned hash; uninstall removed the launcher and the PATH entry. About 3 minutes on a fast line, 4.1 GB on disk |
+| Installer round trip on a clean machine | CI, Windows runners: `Install.ps1`, launcher, `gpuforge setup --all --dry-run`, `Uninstall.ps1` | pass on Python 3.10 and 3.13 |
 | Doctor on hardware | `gpuforge doctor` | GPU, admission `reported`, no interrupted sweep, logon preset armed; Secure Boot on and Fast Startup on (warn) |
 | Pinned upstream fetch | `gpuforge unlock fetch` | HEAD 84c170b997aa..., clean, manifest hash = lock |
 | Reproduced EFI | `gpuforge unlock build` | built = shipped = pinned `e2780f1a...c231`, 96256 B |

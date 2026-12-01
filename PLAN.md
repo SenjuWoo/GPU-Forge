@@ -9,7 +9,7 @@ upstream contribution.
 | T1 | Pick unlock route for AD103 on Windows | complete | - | file:DECISIONS.md | Zagitta Linux-only; windows-GPU-UNLOCK GA10x-only; Ada port admits 2702 |
 | T2 | Reproduce upstream EFI from source | complete | T1 | cmd:gpuforge unlock build | reproduced: true, sha256 e2780f1a...c231 |
 | T3 | Review upstream installer scripts | complete | T1 | file:VALIDATION.md | no upload/obfuscation/extra persistence |
-| T4 | Forge CLI | complete | - | cmd:python tests/run_tests.py | 75 tests OK |
+| T4 | Forge CLI | complete | - | cmd:python tests/run_tests.py | 82 tests OK |
 | T5 | First elevated sweep: mem / core / uv | complete | T4 | file:evidence/rtx4080s-zotac-trinity/tune-1-first-sweep.json | core +240 reset, +270 CUDA error |
 | T6 | Memory re-sweep | complete (ended in a bugcheck) | T5 | file:evidence/rtx4080s-zotac-trinity/tune-2-memory-to-failure-reconstructed.json | +3500 clean, +4000 corrupt, bugcheck 0x7E |
 | T14 | Harden the tuner, round 1 (load-gated offsets, ceilings, failure memory, journal, fsync, guarded logon apply) | complete | T6 | cmd:python tests/run_tests.py | tests/test_safety.py |
