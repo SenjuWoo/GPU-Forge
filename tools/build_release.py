@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MUST_HAVE = ("START-HERE.bat", "Install.ps1", "Uninstall.ps1", "gpuforge.cmd", "README.md", "LICENSE", "THIRD-PARTY.md",
              "CHANGELOG.md", "VERSION", "pyproject.toml", "tools.lock.json", "src/gpuforge/cli.py",
              "src/gpuforge/bench_worker.py", "src/gpuforge/knowledge/facts.json", "skills/gpu-forge/SKILL.md",
-             "docs/UNLOCK.md", "docs/TUNING.md", "tools/elevated-session.ps1", "tools/deadman-check.py")
+             "docs/UNLOCK.md", "docs/TUNING.md", "tools/elevated-session.ps1", "tools/deadman-check.py", "tools/packaged-guard.ps1")
 MUST_NOT = ("tests/", ".github/", "STATE.md", "PLAN.md", "VALIDATION.md", "WORKSPACE_OWNERSHIP.md", ".gpuforge/", ".venv/")
 
 

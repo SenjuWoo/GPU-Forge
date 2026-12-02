@@ -246,5 +246,56 @@ class Setup(unittest.TestCase):
             bench.find_torch_python, setup._card = real_find, real_card
 
 
+
+def _redirected_here():
+    """Independent check: does a write to %LOCALAPPDATA% from this process land in an MSIX package's
+    LocalCache instead (an agent shell started by a packaged desktop app)?"""
+    import ctypes
+    import os
+    import uuid
+    n = ctypes.c_uint32(0)
+    if ctypes.windll.kernel32.GetCurrentPackageFullName(ctypes.byref(n), None) != 15700:
+        return True
+    la = Path(os.environ["LOCALAPPDATA"])
+    probe = la / f"gpuforge-test-probe-{uuid.uuid4().hex}.tmp"
+    probe.write_text("x", encoding="ascii")
+    try:
+        return any((d / "LocalCache" / "Local" / probe.name).exists() for d in (la / "Packages").glob("*"))
+    finally:
+        probe.unlink(missing_ok=True)
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows installer")
+class PackagedGuard(unittest.TestCase):
+    """Installer writes from a packaged (MSIX) process are silently redirected: refuse them, loudly."""
+    LINE = "run this installer from a terminal the Claude desktop app did not start"
+
+    def run_ps(self, script, *args, env=None):
+        import os
+        import subprocess
+        e = dict(os.environ, **(env or {}))
+        return subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / script), *args],
+                              capture_output=True, text=True, env=e, timeout=300)
+
+    def test_state_folder_inside_a_package_cache_is_refused_before_any_write(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            state = Path(d) / "Packages" / "Claude_test" / "LocalCache" / "Local" / "GPUForge"
+            for script in ("Install.ps1", "Uninstall.ps1"):
+                r = self.run_ps(script, *(["-SkipTests"] if script == "Install.ps1" else []), env={"GPUFORGE_INSTALL_STATE": str(state)})
+                self.assertEqual(r.returncode, 1, (script, r.stdout[-400:], r.stderr[-400:]))
+                self.assertIn(self.LINE, r.stdout + r.stderr, script)
+                self.assertFalse(state.exists(), f"{script} wrote into the package cache")
+
+    def test_verdict_matches_this_process(self):
+        r = self.run_ps("Install.ps1", "-DryRun")
+        if _redirected_here():
+            self.assertEqual(r.returncode, 1, r.stdout[-400:])
+            self.assertIn(self.LINE, r.stdout + r.stderr)
+        else:
+            self.assertEqual(r.returncode, 0, r.stdout[-400:] + r.stderr[-400:])
+            self.assertNotIn(self.LINE, r.stdout + r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

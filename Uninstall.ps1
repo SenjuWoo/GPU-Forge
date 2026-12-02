@@ -8,6 +8,8 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 if ($env:GPUFORGE_INSTALL_STATE) { $state = $env:GPUFORGE_INSTALL_STATE } else { $state = Join-Path $env:LOCALAPPDATA 'GPUForge' }
 $binDir = Join-Path $state 'bin'
+. (Join-Path $root 'tools\packaged-guard.ps1')
+Assert-NotPackaged -State $state
 $installJson = Join-Path $state 'install.json'
 
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')

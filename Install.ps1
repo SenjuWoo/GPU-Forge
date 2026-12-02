@@ -25,6 +25,8 @@ $skillTargets = @(
   (Join-Path $env:USERPROFILE '.agents\skills')
 ) | Where-Object { Test-Path $_ }
 if ($Full) { $Skills = $true }
+. (Join-Path $root 'tools\packaged-guard.ps1')
+Assert-NotPackaged -State $state   # before the first write, dry run included
 
 Write-Host '== GPU-Forge install =='
 Write-Host "root: $root"

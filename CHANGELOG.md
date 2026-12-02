@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2] - 2026-12-01
+
+- `Install.ps1` and `Uninstall.ps1` refuse to run from a packaged (MSIX) process, such as a shell an AI desktop
+  app started for its agent, and say so in one line before writing anything. Windows silently redirects that
+  process's writes under `%LOCALAPPDATA%` into the app's package cache, so the launcher looked installed to that
+  app and did not exist for any other terminal. The check covers a package identity, an install folder inside a
+  package cache, and a probe write that lands in one.
+
 ## [0.1.1] - 2026-12-01
 
 - `gpuforge --version` (or `-V`) prints `gpuforge <version>` and exits 0.

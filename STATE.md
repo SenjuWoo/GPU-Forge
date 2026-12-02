@@ -1,13 +1,13 @@
 # STATE - GPU-Forge
 
-- **Version:** 0.1.1 (single source: `src/gpuforge/__init__.py`; mirrors VERSION, CHANGELOG, test-enforced)
+- **Version:** 0.1.2 (single source: `src/gpuforge/__init__.py`; mirrors VERSION, CHANGELOG, test-enforced)
 - **Goal:** owner forge for NVIDIA GPU work: RTX 40 tensor unlock on Windows, measured presets for the
   RTX 4080 SUPER Zotac Trinity (gaming + AI image generation), benchmarks and stability evidence.
 - **Build/run:** `python tests/run_tests.py`; `gpuforge doctor` (or `gpuforge.cmd doctor` from the checkout).
   One elevated command: add `--elevate`. Several: `tools/elevated-session.ps1 -Steps "a;b;c"` (one UAC prompt).
 - **Logs:** `.gpuforge/logs/gpuforge.jsonl`; results `.gpuforge/results/`; upstream installer log
   `%ProgramData%\GPU-Unlock\installer.log`.
-- **Last known good:** 0.1.1 (83 offline tests green, 67 of 67 safety mutations caught, doctor green on the
+- **Last known good:** 0.1.2 (85 offline tests green, 67 of 67 safety mutations caught, doctor green on the
   reference card; release archive install-tested from the published asset of 0.1.0).
 
 ## Done
@@ -31,6 +31,10 @@
   `stock`; all four tuned presets passed their soak. Shipped in `src/gpuforge/presets/10de-2702_19da-4702.json`.
 - One-step install: `START-HERE.bat` / `Install.ps1 -Full`, `gpuforge setup` for CUDA PyTorch and the verified
   unlock build, release archive from `tools/build_release.py`.
+- MSIX redirect repaired: earlier installs run from the desktop app's agent shell had landed in the app's package
+  cache (`LocalCache\Local\GPUForge`), invisible to other terminals. Reinstalled from an unpackaged terminal into
+  real `%LOCALAPPDATA%\GPUForge`, proven without the redirected copy, which was then removed. The installers now
+  refuse a packaged process (`tools/packaged-guard.ps1`). Run installs from the Terminal panel or a Start-menu terminal.
 - Upstream docs PR windows-GPU-UNLOCK#557 (RTX 40 status row, EN + KO), open.
 
 ## Next

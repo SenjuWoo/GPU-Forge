@@ -58,7 +58,9 @@ gpuforge setup           # what is ready, what is missing, and the command that 
 gpuforge doctor
 ```
 
-`gpuforge.cmd <command>` runs from the folder without installing. `Uninstall.ps1` removes the launcher, the PATH
+Run the installer from an ordinary terminal. A shell that an AI desktop app installed from the Microsoft Store
+starts for its agent has its AppData writes redirected into that app's own storage, so the installer stops there
+with a one-line message instead. `gpuforge.cmd <command>` runs from the folder without installing. `Uninstall.ps1` removes the launcher, the PATH
 entry and the skill copies, and keeps `.venv` and `.gpuforge` (results, the PyTorch environment, backups).
 
 ## A two-minute tour

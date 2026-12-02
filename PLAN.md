@@ -1,4 +1,4 @@
-# PLAN - GPU-Forge 0.1.1
+# PLAN - GPU-Forge 0.1.2
 
 Goal: one owner forge for NVIDIA GPU work: RTX 40 tensor unlock on Windows (pinned, reproduced Ada UEFI port),
 measured gaming/AI presets for the RTX 4080 SUPER Zotac Trinity, benchmark + stability evidence, and the
