@@ -11,9 +11,9 @@
 - **Logs:** `.gpuforge/logs/gpuforge.jsonl` (rotates at 2 MiB); results `.gpuforge/results/`; upstream installer
   log `%ProgramData%\GPU-Unlock\installer.log`.
 - **Last known good:** 0.2.1 (`gpuforge verify` clean with 112 tests, doctor green on the reference card).
-  Released as v0.2.0 from commit ac997b8 (CI run 47225940710, release run 47226249598; zip SHA-256
-  `58b5eaf137021fa464d183d1828bde723bb5da661e7a610ffff48b0f8395e42b`). Installed on the reference machine.
-  Rollback: tag `v0.1.2`.
+  Released as v0.2.1 from commit b52cb9f (CI run 47228265788, release run 47228551502; zip SHA-256
+  `48a0a2095f2433e903ad5d99dc73aa7649f9ea54d17586b3efa35f0e6480cdc4`, equal to a local build of the tag).
+  Installed on the reference machine. v0.2.0 (ac997b8) came out an hour earlier. Rollback: tag `v0.1.2`.
 
 ## NEXT ACTION
 - Nothing is in progress. PLAN.md rows U1-U20 carry the 0.2.0 evidence. The next useful hardware step is a
