@@ -70,7 +70,7 @@ def _real_exists(path):
 @unittest.skipUnless(sys.platform == "win32", "Windows installer")
 class InstallerCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="gf-inst-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="gf-inst-")).resolve()   # long form: CI temp is an 8.3 short path
         self.state = self.tmp / "state"
         self.home = self.tmp / "home"
         self.home.mkdir()

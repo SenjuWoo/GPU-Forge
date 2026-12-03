@@ -197,8 +197,11 @@ def _run_tests(root: Path, fail):
     ran = re.search(r"Ran (\d+) tests? in ([\d.]+)s", out)
     for kind, test, where in re.findall(r"^(FAIL|ERROR): (\S+) \(([^)]+)\)", out, re.M):
         cause = re.search(rf"{kind}: {re.escape(test)} .*?\n-+\n(.*?)\n\n(?:=|-){{20,}}", out, re.S)
-        last = (cause.group(1).strip().splitlines() or ["see the test output"])[-1] if cause else "see the test output"
-        fail("tests", f"tests/{where.split('.')[0]}.py", f"{test}: {last[:200]}")
+        lines = cause.group(1).strip().splitlines() if cause else []
+        # the exception line; a multi-line assertion message continues below it, so the last line alone says little
+        named = [x for x in lines if re.match(r"[A-Za-z_.]+(Error|Exception|Exit|Interrupt)", x)]
+        why = (named or lines or ["see the test output"])[-1 if not named else 0]
+        fail("tests", f"tests/{where.split('.')[0]}.py", f"{test}: {why[:300]}")
     if r.returncode and not re.search(r"^(FAIL|ERROR): ", out, re.M):
         fail("tests", "tests/run_tests.py", f"exit {r.returncode}: {out.strip()[-200:]}")
     return {"ran": int(ran.group(1)) if ran else 0, "seconds": float(ran.group(2)) if ran else None}
