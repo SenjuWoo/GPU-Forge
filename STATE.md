@@ -11,6 +11,8 @@
 - **Logs:** `.gpuforge/logs/gpuforge.jsonl` (rotates at 2 MiB); results `.gpuforge/results/`; upstream installer
   log `%ProgramData%\GPU-Unlock\installer.log`.
 - **Last known good:** 0.2.0 (`gpuforge verify` clean with 111 tests, doctor green on the reference card).
+  Released as v0.2.0 from commit ac997b8 (CI run 47225940710, release run 47226249598; zip SHA-256
+  `58b5eaf137021fa464d183d1828bde723bb5da661e7a610ffff48b0f8395e42b`). Installed on the reference machine.
   Rollback: tag `v0.1.2`.
 
 ## NEXT ACTION
@@ -54,6 +56,9 @@
 - After a verified trial: file the compatibility report with the Ada port, move the card to `verified`.
 
 ## Open items
+- The logon task on the reference machine was registered by 0.1.x with a relative launcher and fails at every
+  logon (`doctor` warns). Its owner runs `gpuforge persist install daily --elevate` once (one UAC prompt), after
+  deciding about the driver events below. FireStorm autorun has been applying the profile meanwhile.
 - Unlock not installed on the reference card: its owner keeps Secure Boot on for kernel anti-cheat games, and the
   unlock route needs it off (docs/UNLOCK.md, Secure Boot and anti-cheat). Deferred until an AI-only session.
 - Presets are compute-validated; the final check is a long session in a demanding game + `gpuforge events`.

@@ -16,6 +16,7 @@ import argparse
 import hashlib
 import json
 import re
+import os
 import subprocess
 import sys
 import zipfile
@@ -34,7 +35,8 @@ RELEASE = re.compile(r"^gpu-forge-v(\d+(?:\.\d+)*)(?:\.zip|\.manifest\.json)$")
 
 
 def git(*args):
-    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    # TZ pinned: git archive stores the commit time as local time, so the zip differs between time zones otherwise
+    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", env={**os.environ, "TZ": "UTC"})
     if r.returncode:
         sys.exit(f"git {' '.join(args)} failed: {r.stderr.strip()}")
     return r.stdout.strip()

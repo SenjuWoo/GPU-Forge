@@ -28,9 +28,9 @@ jobs:
           python-version: '3.15'
       - name: CI passed on this commit
         run: |
-          result=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --json conclusion --jq '.[0].conclusion')
-          echo "ci.yml on $GITHUB_SHA: ${result:-no run}"
-          test "$result" = "success"
+          result=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')
+          echo "successful ci.yml runs on $GITHUB_SHA: ${result:-0}"   # a run for the tag itself may still be going
+          test "${result:-0}" -ge 1
       - name: Gate
         run: |
           python -m pip install -e .

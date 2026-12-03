@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `tools/build_release.py` pins the time zone, so a local build has the same SHA-256 as the published archive on
+  any machine (the 0.2.0 archive was built in UTC; a local build without the pin differed in the stored times).
+- The release workflow accepts any successful CI run on the tagged commit; it used to read the newest run, which
+  is the tag's own run and still in progress.
+
 ## [0.2.0] - 2026-12-03
 
 Fixed
