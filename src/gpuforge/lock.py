@@ -57,6 +57,13 @@ def _load(path: Path):
     return info if isinstance(info, dict) else None
 
 
+def _young(path: Path, now: float) -> bool:
+    try:
+        return now - path.stat().st_mtime < 5
+    except OSError:
+        return False
+
+
 def stale(info: dict, now: float) -> bool:
     try:
         expires, pid = float(info.get("expires", 0)), int(info.get("pid") or 0)
@@ -100,6 +107,11 @@ def acquire(holder: str, ttl: int):
             fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except FileExistsError:
             cur = _load(path)
+            if cur is None and _young(path, now):   # created a moment ago, its record not written yet
+                time.sleep(0.2)
+                cur = _load(path)
+                if cur is None and _young(path, now):
+                    return False, {"holder": "another run that is starting"}
             if cur is None or stale(cur, now):
                 _take_over(path, now)
                 continue

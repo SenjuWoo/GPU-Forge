@@ -10,7 +10,7 @@
   builds the archive (`tools/build_release.py`), attests it and publishes it with `SHA256SUMS` and a manifest.
 - **Logs:** `.gpuforge/logs/gpuforge.jsonl` (rotates at 2 MiB); results `.gpuforge/results/`; upstream installer
   log `%ProgramData%\GPU-Unlock\installer.log`.
-- **Last known good:** 0.2.0 (`gpuforge verify` clean with 108 tests, doctor green on the reference card).
+- **Last known good:** 0.2.0 (`gpuforge verify` clean with 111 tests, doctor green on the reference card).
   Rollback: tag `v0.1.2`.
 
 ## NEXT ACTION

@@ -69,7 +69,7 @@ Every rule here exists because breaking it crashed or misled a real sweep.
 `gpuforge tune --quick` tests every other ramp step (the top of the ramp always) with short checks, and
 `--budget MINUTES` stops starting new steps once the time is used; the result lists what was `skipped`. Both
 are for iterating on a setup. A failure found this way is recorded and respected like any other; a pass is not
-evidence, so `preset from-tune` ignores quick sweeps. Run the full `gpuforge tune` before trusting a preset.
+evidence, so `preset from-tune` ignores quick sweeps and any phase the budget cut short. Run the full `gpuforge tune` before trusting a preset.
 
 ## Margins built into the recommendation
 

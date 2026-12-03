@@ -39,7 +39,9 @@ function Get-NormalPath([string]$Path) { return [IO.Path]::GetFullPath($Path).Tr
 
 function Test-HasFiles([string]$Dir) {
   if (-not (Test-Path -LiteralPath $Dir)) { return $false }
-  return [bool](Get-ChildItem -LiteralPath $Dir -Recurse -File -Force -ErrorAction SilentlyContinue | Select-Object -First 1)
+  # A folder that cannot be read counts as holding files: it is never treated as empty and removed.
+  try { return [bool](Get-ChildItem -LiteralPath $Dir -Recurse -File -Force -ErrorAction Stop | Select-Object -First 1) }
+  catch { return $true }
 }
 
 function Get-StatePlan {

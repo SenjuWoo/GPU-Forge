@@ -34,7 +34,7 @@ def fast_startup():
 
 # Shell property System.Volume.BitLockerProtection. Microsoft does not document the values; 1 (on) and
 # 2 (off) are the settled ones, so everything else that is not "nothing reported" counts as not off.
-_BITLOCKER = {"1": "On", "2": "Off", "0": "Not reported (unencrypted or unsupported)", "": "Not reported"}
+_BITLOCKER = {"1": "On", "2": "Off", "0": "Not reported (unencrypted or unsupported)", "": "no answer from the probe"}
 
 
 def bitlocker_c():
@@ -46,7 +46,7 @@ def bitlocker_c():
         if st:
             return {"protection": st, "state": {"On": "on", "Off": "off"}.get(st, "unknown"), "source": "Get-BitLockerVolume"}
     v = powershell("$s=New-Object -ComObject Shell.Application; $s.NameSpace('C:').Self.ExtendedProperty('System.Volume.BitLockerProtection')").strip()
-    state = "on" if v == "1" else "off" if v in ("2", "0", "") else "unknown"
+    state = "on" if v == "1" else "off" if v in ("2", "0") else "unknown"   # "" = the probe failed or timed out
     return {"protection": _BITLOCKER.get(v, f"state {v} (encrypting, decrypting, suspended or locked)"), "raw": v,
             "state": state, "source": "shell property"}
 

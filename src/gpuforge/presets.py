@@ -98,8 +98,10 @@ def latest_recommendations(identity: dict, tune_files: list[Path] | None = None)
         ip = (d.get("identity") or {}).get("pci") or {}
         if ip.get("device_id") != pci.get("device_id") or ip.get("subsystem") != pci.get("subsystem"):
             continue
+        # A phase the time budget cut short has a pick made from the part that ran: not evidence either.
+        cut = {str(x).split(" ")[0] for x in d.get("skipped") or [] if "time budget" in str(x)}
         for phase, r in (d.get("recommendation") or {}).items():
-            if phase == "uv" and not r.get("recommended_cap"):
+            if phase in cut or (phase == "uv" and not r.get("recommended_cap")):
                 continue
             rec[phase], src[phase] = r, f.name
     # a failure recorded in ANY file for this card outranks a newer file that never went that far

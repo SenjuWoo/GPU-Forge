@@ -7,6 +7,10 @@ Fixed
 - An event log that could not be read was taken for an empty one in two places: a tuning step could pass, and
   the logon task could re-apply a preset, with no proof that nothing had crashed. Only "no matching events" is
   empty now; everything else is an error, and the cautious branch runs.
+- `persist install` run from the forge folder registered the logon task with a relative launcher path, so the
+  task failed at every logon and the preset was never re-applied. The task now gets an absolute path, and
+  `doctor` and `persist status` say when an installed task cannot run or its last run failed. Run
+  `gpuforge persist install <preset> --elevate` once to repair a task made by an earlier version.
 - A build receipt from before a pin move let the unlock installer run. The receipt must name the commit and EFI
   hash pinned now.
 - `doctor` showed Secure Boot, Fast Startup or BitLocker as off when the value could not be read.

@@ -49,10 +49,20 @@ def sub(name: str) -> Path:
     return p
 
 
+LOG_MAX_BYTES = 2 * 1024 * 1024
+
+
 def log(event: str, **kw):
-    """Quiet JSONL diagnostic log; never raises."""
+    """Quiet JSONL diagnostic log; never raises. At LOG_MAX_BYTES the file becomes gpuforge.jsonl.1
+    (replacing the one before it), so the log holds between one and two times that much."""
     try:
-        with open(sub("logs") / "gpuforge.jsonl", "a", encoding="utf-8") as f:
+        path = sub("logs") / "gpuforge.jsonl"
+        try:
+            if path.stat().st_size >= LOG_MAX_BYTES:
+                os.replace(path, path.with_name(path.name + ".1"))
+        except OSError:
+            pass
+        with open(path, "a", encoding="utf-8") as f:
             f.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": event, **kw}) + "\n")
     except OSError:
         pass

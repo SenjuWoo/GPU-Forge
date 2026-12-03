@@ -171,7 +171,7 @@ def c_tune(a, out):
         core_steps = [int(x) for x in a.core_steps.split(",")] if a.core_steps else None
     except ValueError:
         raise UsageError(f"tune: --core-steps '{a.core_steps}' is not a list of MHz values", "gpuforge tune --phases core --core-steps 150,180,210")
-    if a.budget is not None and a.budget <= 0:
+    if a.budget is not None and not 0 < a.budget < float("inf"):   # also refuses nan
         raise UsageError("tune: --budget needs a positive number of minutes", "gpuforge tune --budget 8")
     with lock.gpu("gpuforge tune", ttl=3 * 3600, enabled=not a.no_lock):
         r = tune.run(phases=phases, label=a.label, power_w=a.power, core_steps=core_steps, wait_idle_min=a.wait_idle,
@@ -247,6 +247,9 @@ def c_persist(a, out):
                                 "Keep one owner for the logon state")
         if (r.get("state") or {}).get("tripped"):
             out.warnings.append(f"logon apply is off: {r['state']['tripped']['reason']}")
+        if r.get("problem"):
+            out.warnings.append(f"{r['problem']}: 'gpuforge persist install {(r.get('state') or {}).get('preset') or '<preset>'} "
+                                "--elevate' registers it again")
         return r
     if a.persist_cmd == "install":
         return persist.install(a.name)

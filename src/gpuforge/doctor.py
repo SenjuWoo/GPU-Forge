@@ -37,10 +37,13 @@ def _background(fn):
 
 def run():
     checks, gpu = [], None
+    logon_task = dict   # no task to look at
     torch_python = _background(bench.find_torch_python)
     if is_windows():
-        from . import system
+        from . import persist, system
         bitlocker = _background(system.bitlocker_c)
+        if persist.state():
+            logon_task = _background(persist.status)
     # payload
     try:
         lk = load_json(forge_root() / "tools.lock.json")
@@ -96,6 +99,12 @@ def run():
                       "does the same); the logon preset stays off until then") if j else ""))
     ps = persist.state()
     if ps:
+        try:
+            broken = logon_task().get("problem")
+        except Exception:
+            broken = None
+        if broken:
+            checks.append(_c("state", "logon-task", "warn", broken, f"gpuforge persist install {ps.get('preset')} --elevate"))
         trip = ps.get("tripped")
         checks.append(_c("state", "logon-preset", "warn" if trip else "pass",
                          f"'{ps.get('preset')}' " + (f"NOT applied: {trip.get('reason')}" if trip else f"armed {ps.get('armed')}"),

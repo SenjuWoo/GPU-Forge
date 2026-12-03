@@ -10,13 +10,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from gpuforge import bench, cli, doctor, lock, presets, setup, unlock, util, verify  # noqa: E402
+from gpuforge import bench, cli, doctor, lock, persist, presets, setup, unlock, util, verify  # noqa: E402
 from gpuforge.util import write_json  # noqa: E402
 from test_core import run_cli  # noqa: E402
 from test_safety import IDENT, Home  # noqa: E402
 
 
-class Gate(unittest.TestCase):
+class Gate(Home):
     def test_quick_gate_is_clean_on_this_tree(self):
         r = verify.run(quick=True)
         self.assertEqual(r["failures"], [])
@@ -42,10 +42,10 @@ class Gate(unittest.TestCase):
         self.assertEqual((code, doc["ok"], doc["data"]["failures"][0]["file"]), (1, False, "f"))
 
 
-class Usage(unittest.TestCase):
+class Usage(Home):
     def test_usage_errors_exit_2_and_name_the_subcommand(self):
         for argv in (["oc", "set"], ["oc", "set", "--mem", "100", "--mem-firestorm", "50"], ["tune", "--phases", "bogus"],
-                     ["tune", "--budget", "-1"], ["preset"], ["nope"]):
+                     ["tune", "--budget", "-1"], ["tune", "--budget", "nan"], ["preset"], ["nope"]):
             code, doc = run_cli(*argv)
             self.assertEqual((code, doc["ok"]), (2, False), argv)
             self.assertTrue(doc["errors"][0]["fix"], argv)
@@ -93,10 +93,20 @@ class GpuLock(unittest.TestCase):
             self.assertTrue(self.file.exists(), "--no-lock must not release the holder's lock")
         self.assertFalse(self.file.exists())
 
+    def test_a_lock_being_written_is_not_taken_over(self):
+        self.file.write_text("", encoding="utf-8")
+        with self.assertRaises(util.ForgeError):
+            with lock.gpu("second"):
+                self.fail("took a lock another run was creating")
+        os.utime(self.file, (time.time() - 60, time.time() - 60))
+        with lock.gpu("later") as held:
+            self.assertTrue(held)
+
     def test_stale_lock_is_taken_over(self):
         for rec in ({"holder": "expired", "pid": os.getpid(), "expires": time.time() - 5},
                     {"holder": "dead", "pid": 2 ** 22 + 12345, "expires": time.time() + 999}, "not json"):
             self.file.write_text(rec if isinstance(rec, str) else util.json.dumps(rec), encoding="utf-8")
+            os.utime(self.file, (time.time() - 60, time.time() - 60))
             with lock.gpu("next") as held:
                 self.assertTrue(held, rec)
                 self.assertEqual(util.load_json(self.file)["holder"], "next")
@@ -124,6 +134,17 @@ class Truth(Home):
         (util.sub("build") / "receipt.json").unlink()
         self.assertFalse(unlock.receipt_state()[0])
 
+    def test_the_logon_task_must_run_an_absolute_existing_launcher(self):
+        exe = persist._launcher().split('"')[1]
+        self.assertTrue(os.path.isabs(exe), exe)
+        here = str(Path(__file__).resolve())
+        self.assertIsNone(persist.task_problem({"Task To Run": f'"{here}" persist run', "Last Result": "0"}))
+        self.assertIsNone(persist.task_problem({}))
+        for info in ({"Task To Run": '".\\gpuforge.cmd" persist run', "Last Result": "1"},
+                     {"Task To Run": f'"{here}.gone" persist run', "Last Result": "0"},
+                     {"Task To Run": f'"{here}" persist run', "Last Result": "1"}):
+            self.assertTrue(persist.task_problem(info), info)
+
     def test_another_boards_presets_are_proposals(self):
         other = {"pci": {"device_id": "10de:2702", "subsystem": "ffff:ffff"}}
         mine = presets.match({"pci": {"device_id": "10de:2702", "subsystem": "19da:4702"}})
@@ -139,6 +160,19 @@ class Truth(Home):
         self.assertEqual(presets.latest_recommendations(IDENT)[0], {})
         self.earlier("tune-20000101-000001.json", [], recommendation=rec)
         self.assertEqual(presets.latest_recommendations(IDENT)[0], rec)
+        cut = {"core": {"recommended": 0}, "mem": {"recommended_nvml": 500}}
+        self.earlier("tune-20000101-000002.json", [], recommendation=cut, budget_min=1, skipped=["core +30 (time budget)", "mem +3000 (quick)"])
+        os.utime(self.results / "tune-20000101-000002.json", (time.time() + 5, time.time() + 5))
+        got = presets.latest_recommendations(IDENT)[0]
+        self.assertEqual((got["core"], got["mem"]), (rec["core"], cut["mem"]), "only the phase the budget cut short is ignored")
+
+    def test_the_log_rotates(self):
+        f = util.sub("logs") / "gpuforge.jsonl"
+        f.write_bytes(b"x" * util.LOG_MAX_BYTES)
+        util.log("after")
+        self.assertEqual(f.with_name("gpuforge.jsonl.1").stat().st_size, util.LOG_MAX_BYTES)
+        self.assertIn("after", f.read_text(encoding="utf-8"))
+        self.assertLess(f.stat().st_size, 200)
 
     @unittest.skipUnless(os.name == "nt", "Windows event log")
     def test_an_unreadable_event_log_is_an_error_not_an_empty_one(self):
@@ -160,6 +194,12 @@ class Truth(Home):
         for name in ("secure-boot", "fast-startup", "bitlocker"):
             self.assertEqual(by[name]["status"], "warn", name)
             self.assertNotIn(" off", by[name]["detail"], name)
+        real = system.powershell
+        system.powershell = lambda *a, **k: ""   # what a timed-out or failed PowerShell start returns
+        try:
+            self.assertEqual(system.bitlocker_c()["state"], "unknown")
+        finally:
+            system.powershell = real
         self.assertEqual(by["torch-python"]["status"], "warn")
         self.assertEqual(set(r["groups"]), {c["group"] for c in r["checks"]})
         self.assertEqual(r["groups"]["system"], "warn")

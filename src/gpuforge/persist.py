@@ -13,12 +13,13 @@ it again. Explicit install/remove only.
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
 import time
 
-from .util import ForgeError, home, is_windows, load_json, log, require_admin, win_events, write_json
+from .util import ForgeError, forge_root, home, is_windows, load_json, log, require_admin, win_events, write_json
 
 TASK = "GPU-Forge preset"
 UNCLEAN = {("Microsoft-Windows-Kernel-Power", 41), ("EventLog", 6008), ("Microsoft-Windows-WER-SystemErrorReporting", 1001)}
@@ -36,10 +37,28 @@ def state():
 
 
 def _launcher():
-    w = shutil.which("gpuforge.cmd") or shutil.which("gpuforge")
+    """The command the task runs, always with an absolute path: the task starts in System32, and
+    'which' answers a relative path when the install was made from the forge folder."""
+    own = forge_root() / "gpuforge.cmd"
+    w = str(own) if own.exists() else (shutil.which("gpuforge.cmd") or shutil.which("gpuforge"))
     if w:
-        return f'"{w}"'
+        return f'"{os.path.abspath(w)}"'
     return f'"{sys.executable}" -m gpuforge'
+
+
+def task_problem(info: dict):
+    """Why the installed task cannot do its job, or None: a launcher that is not an absolute path to
+    an existing file, or a last run that failed."""
+    run = info.get("Task To Run") or ""
+    exe = run.split('"')[1] if run.startswith('"') and run.count('"') >= 2 else run.split(" ")[0]
+    if not exe:
+        return None
+    if not os.path.isabs(exe) or not os.path.exists(exe):
+        return f"the task runs {exe}, which is not an existing absolute path, so it fails at logon"
+    last = info.get("Last Result")
+    if last not in (None, "", "0", "267011"):   # 267011: has not run yet
+        return f"the task's last run ended with result {last}"
+    return None
 
 
 def unclean_shutdowns_since(epoch: float):
@@ -76,7 +95,8 @@ def status():
                 if k.strip() in ("Task To Run", "Status", "Last Run Time", "Last Result", "Run As User"):
                     info[k.strip()] = v.strip()
     from . import presets
-    return {"installed": r.returncode == 0, **info, "state": st, "firestorm_autorun": presets.firestorm_autorun()}
+    return {"installed": r.returncode == 0, **info, "problem": task_problem(info) if r.returncode == 0 else None,
+            "state": st, "firestorm_autorun": presets.firestorm_autorun()}
 
 
 def install(preset: str):
