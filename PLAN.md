@@ -47,7 +47,7 @@ upstream contribution.
 | U20 | Docs, skill, STATE, changelog, version 0.2.0; lessons closed | complete | U1-U19 | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
 | U21 | Logon task registered with a relative launcher failed at every logon: absolute path, and `doctor` / `persist status` report a task that cannot run | complete | - | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0; cmd:gpuforge doctor @ 6dff9b0 exit=0 (logon-task warn on the reference machine until the task is registered again) |
 | U22 | Independent review of c5a4e15: budget-cut phases as preset evidence, failed BitLocker probe shown as off, log rotation missing, lock file taken over while being written, `--budget nan`, release without a green CI run | complete | U1-U20 | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 |
-| U23 | 0.2.1: a lock holder this process may not query (elevated run) counts as alive; `events` stops reading at the limit; release build pins the time zone; release workflow accepts any green CI run on the commit | complete | U22 | cmd:gpuforge verify | cmd:gpuforge verify @ REPLACESHA exit=0 (112 tests) |
+| U23 | 0.2.1: a lock holder this process may not query (elevated run) counts as alive; `events` stops reading at the limit; release build pins the time zone; release workflow accepts any green CI run on the commit | complete | U22 | cmd:gpuforge verify | cmd:gpuforge verify @ 9e220a0 exit=0 (112 tests) |
 
 ## Decisions
 See DECISIONS.md.
