@@ -25,6 +25,29 @@ class _ClockOffset(C.Structure):  # nvmlClockOffset_v1
 _CLOCK_OFFSET_V1 = C.sizeof(_ClockOffset) | (1 << 24)
 
 
+class _Temperature(C.Structure):  # nvmlTemperature_v1_t
+    _fields_ = [("version", C.c_uint), ("sensorType", C.c_int), ("temperature", C.c_int)]
+
+
+_TEMPERATURE_V1 = C.sizeof(_Temperature) | (1 << 24)
+
+
+def read_temperature(lib, dev):
+    """GPU temperature in C, or None. nvmlDeviceGetTemperature is on NVML's deprecated list, so the
+    current call is tried first and the old one only where the driver does not have it yet."""
+    try:
+        t = _Temperature(version=_TEMPERATURE_V1, sensorType=0)
+        if lib.nvmlDeviceGetTemperatureV(dev, C.byref(t)) == 0:
+            return t.temperature
+    except AttributeError:
+        pass
+    try:
+        v = C.c_uint()
+        return v.value if lib.nvmlDeviceGetTemperature(dev, 0, C.byref(v)) == 0 else None
+    except AttributeError:
+        return None
+
+
 class Nvml:
     def __init__(self, index=0):
         try:
@@ -54,7 +77,10 @@ class Nvml:
 
     def _uint(self, fn, *extra):
         v = C.c_uint()
-        rc = getattr(self.lib, fn)(self.dev, *extra, C.byref(v))
+        try:
+            rc = getattr(self.lib, fn)(self.dev, *extra, C.byref(v))
+        except AttributeError:  # a call this driver does not export is a missing reading, not a crash
+            return None
         return v.value if rc == 0 else None
 
     def _str(self, fn, n=96):
@@ -95,11 +121,12 @@ class Nvml:
 
     def power(self):
         lo, hi = C.c_uint(), C.c_uint()
-        self.lib.nvmlDeviceGetPowerManagementLimitConstraints(self.dev, C.byref(lo), C.byref(hi))
+        ranged = self.lib.nvmlDeviceGetPowerManagementLimitConstraints(self.dev, C.byref(lo), C.byref(hi)) == 0
         w = lambda v: None if v is None else v / 1000
         return {"limit_w": w(self._uint("nvmlDeviceGetPowerManagementLimit")),
                 "default_w": w(self._uint("nvmlDeviceGetPowerManagementDefaultLimit")),
-                "min_w": lo.value / 1000, "max_w": hi.value / 1000,
+                # None on a card without an adjustable power limit (some laptops): callers skip the write
+                "min_w": lo.value / 1000 if ranged else None, "max_w": hi.value / 1000 if ranged else None,
                 "draw_w": w(self._uint("nvmlDeviceGetPowerUsage"))}
 
     def clocks(self):
@@ -107,7 +134,7 @@ class Nvml:
                 "memory_mhz": self._uint("nvmlDeviceGetClockInfo", CLOCK_MEM),
                 "max_graphics_mhz": self._uint("nvmlDeviceGetMaxClockInfo", CLOCK_GRAPHICS),
                 "max_memory_mhz": self._uint("nvmlDeviceGetMaxClockInfo", CLOCK_MEM),
-                "temp_c": self._uint("nvmlDeviceGetTemperature", 0)}
+                "temp_c": read_temperature(self.lib, self.dev)}
 
     def utilization(self):
         class Util(C.Structure):

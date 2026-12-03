@@ -1,5 +1,61 @@
 # Changelog
 
+## [0.2.0] - 2026-12-03
+
+Fixed
+
+- An event log that could not be read was taken for an empty one in two places: a tuning step could pass, and
+  the logon task could re-apply a preset, with no proof that nothing had crashed. Only "no matching events" is
+  empty now; everything else is an error, and the cautious branch runs.
+- A build receipt from before a pin move let the unlock installer run. The receipt must name the commit and EFI
+  hash pinned now.
+- `doctor` showed Secure Boot, Fast Startup or BitLocker as off when the value could not be read.
+- Presets measured on another board of the same chip were offered as `measured` and `validated`. They are
+  proposals now, and `doctor` says so.
+- The undervolt phase kept loading offsets that had just failed at the next clock cap.
+- `--elevate` could lose `GPUFORGE_*` settings of the calling terminal (a torch Python, the state folder).
+- A crashed sweep whose result folder had moved could not be recorded.
+- Usage errors showed the top-level usage; `oc set` without a value wrote nothing and said ok;
+  `--mem` with `--mem-firestorm` silently picked one.
+- Timeouts and readable errors for git, Zig, the Zig download, the build and the installer, which could hang or
+  end in a traceback.
+- Temperature is read through the current NVML call (the old one is deprecated), with the old one as fallback.
+- PyTorch builds offered by `setup --torch` follow what the index publishes today (cu126, cu130, cu132; RTX 50
+  starts at cu130).
+- `Install.ps1` works from a packaged (MSIX) agent shell instead of refusing: the install folder is created
+  outside the app container and proven with a write. 0.1.2 stopped there with a message.
+- Installing a new release from a new folder left the results, the card's failure memory and the PyTorch
+  environment behind in the old one. The installer moves `.gpuforge` over (`-NoStateMove` to opt out).
+- `Uninstall.ps1` left the logon task behind, pointing at a launcher that no longer existed (`-KeepTask` keeps it).
+- The release archive is built by a tag-triggered workflow with `SHA256SUMS`, a file manifest and a build
+  provenance attestation; older archives in `dist/` are pruned to the previous one.
+- The forge log rotates at 2 MiB; FireStorm profile backups keep the first and the newest.
+
+Added
+
+- `gpuforge verify [--quick]`: one gate that checks version mirrors, facts, cards, presets, pins and every
+  `gpuforge` command written in the docs, the skill and the route table against the real parser, then compiles
+  the source and runs the test suite. The result is a `failures` list of `{check, file, cause}`.
+- `gpuforge tune --quick` and `--budget MINUTES` for iterating; the result lists the steps it `skipped`.
+- A machine-wide GPU lock around `bench`, `tune` and `preset validate` (`--no-lock` to override).
+- `doctor` groups its checks by cause (`payload`, `toolchain`, `gpu`, `state`, `system`) with a status per group.
+- `capabilities` lists positional arguments, options of nested subcommands and the global options.
+- `events --limit`, with `truncated` in the result.
+- `plan` says when no route matched instead of answering with the default one.
+- `events` shows the driver's own detail for nvlddmkm events (Windows cannot render their message text), and
+  `unlock status` warns when the firmware started something other than the boot program.
+
+Changed
+
+- gpu-unlock-for-windows pin moved to 35c302f (installer only: its status now tells when a board ignored the
+  boot order). The EFI rebuilt to the same pinned hash.
+
+Faster
+
+- `doctor` 5.6 s to 0.5 s and `setup` 3.2 s to 0.4 s: registry and display facts are read in-process instead of
+  through one PowerShell start each, the remaining probes overlap, and the search for a CUDA PyTorch is cached
+  against the interpreter and driver it was made with.
+
 ## [0.1.2] - 2026-12-01
 
 - `Install.ps1` and `Uninstall.ps1` refuse to run from a packaged (MSIX) process, such as a shell an AI desktop

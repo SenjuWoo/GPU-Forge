@@ -13,20 +13,23 @@ import subprocess
 import sys
 
 from . import bench, knowledge, unlock
-from .util import ForgeError, home, load_json, log
+from .util import ForgeError, log
 
 TORCH_INDEX_BASE = "https://download.pytorch.org/whl/"
-TORCH_INDEXES = ("cu126", "cu128", "cu130")   # tried in this order; GPUFORGE_TORCH_INDEX names one instead
+# Tried in this order; GPUFORGE_TORCH_INDEX names one instead. cu126 comes first because it runs on every
+# card up to RTX 40 with the oldest drivers; cu128 is last because its index stopped at torch 2.11.
+TORCH_INDEXES = ("cu126", "cu130", "cu132")
+TORCH_INDEXES_RTX50 = ("cu130", "cu132", "cu128")   # RTX 50 needs a CUDA 12.8 or newer build
 TORCH_DOWNLOAD_GB = 2.7
 
 
 def index_order(gpu_name: str | None):
-    """CUDA builds to try. RTX 50 cards need CUDA 12.8 or newer, so the older build goes last for them."""
+    """CUDA builds to try for this card (RTX 50 never gets the CUDA 12.6 build)."""
     env = os.environ.get("GPUFORGE_TORCH_INDEX")
     if env:
         return (env,)
     if re.search(r"RTX\s*50\d\d", gpu_name or ""):
-        return ("cu128", "cu130", "cu126")
+        return TORCH_INDEXES_RTX50
     return TORCH_INDEXES
 
 
@@ -43,11 +46,7 @@ def _card():
 
 def efi_ready() -> bool:
     """True when the EFI was rebuilt for the commit that is pinned now and matched its hash."""
-    try:
-        r = load_json(home() / "build" / "receipt.json")
-        return bool(r.get("reproduced")) and r.get("commit") == unlock.lock()["ada-windows"]["commit"]
-    except (OSError, ValueError, KeyError):
-        return False
+    return unlock.receipt_state()[0]
 
 
 def status():

@@ -52,10 +52,23 @@ def files():
     return sorted(local_dir().glob("*.json")) + sorted(PRESETS.glob("*.json"))
 
 
+def identity_or_none():
+    """This card's identity, or None when the driver cannot be asked (no card, no NVML)."""
+    try:
+        return Nvml().identity()
+    except ForgeError:
+        return None
+
+
 def all_presets():
     out, seen = [], set()
     for f in files():
-        d = load_json(f)
+        try:
+            d = load_json(f)
+            d["card"], d["presets"]
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            raise ForgeError(f"preset file {f} is not readable ({type(e).__name__}: {e})",
+                             "delete it and run 'gpuforge preset from-tune' (a file in src/gpuforge/presets: reinstall the forge)") from e
         for p in d["presets"]:
             key = (d["card"], d.get("board"), p["id"])
             if key in seen:
@@ -79,6 +92,8 @@ def latest_recommendations(identity: dict, tune_files: list[Path] | None = None)
         if not isinstance(d, dict):
             continue
         if d.get("contended"):  # another app loaded the GPU during the sweep: readings are not evidence
+            continue
+        if d.get("quick"):  # short checks on a thinned ramp: for iterating, not for a 'measured' preset
             continue
         ip = (d.get("identity") or {}).get("pci") or {}
         if ip.get("device_id") != pci.get("device_id") or ip.get("subsystem") != pci.get("subsystem"):
@@ -188,7 +203,7 @@ def firestorm_autorun():
         for f in d.glob("FireStorm_DID*.cfg") if d.exists() else []:
             cp = configparser.RawConfigParser()
             try:
-                cp.read_string(f.read_text(encoding="utf-8", errors="replace"))
+                cp.read_string(f.read_text(encoding="latin-1"))
                 return cp.get("FireStorm", "AutoRun", fallback="0").strip() == "1"
             except configparser.Error:
                 return None
@@ -229,7 +244,20 @@ def match(identity: dict | None):
     pci = identity.get("pci", {})
     dev, subsys = pci.get("device_id"), pci.get("subsystem")
     exact = [p for p in all_presets() if p["card"] == dev and p.get("board") == subsys]
-    return exact or [p for p in all_presets() if p["card"] == dev]
+    if exact or not subsys:
+        return exact or [p for p in all_presets() if p["card"] == dev]
+    # Same chip on another board: its numbers were measured with that board's cooler, VRM and memory, so
+    # here they are a starting point, not a measurement, and its soak does not count either.
+    out = []
+    for p in all_presets():
+        if p["card"] != dev:
+            continue
+        q = {k: v for k, v in p.items() if k != "validated"}
+        if q.get("tier") == "measured":
+            q.update(tier="proposed", measured_on_board=p.get("board"),
+                     note=f"measured on board {p.get('board')}, not on this one ({subsys}): run 'gpuforge tune' here. " + str(p.get("note", "")))
+        out.append(q)
+    return out
 
 
 def get(name, identity=None):
@@ -291,7 +319,7 @@ def export_firestorm(mapping: dict[int, str], dry=False):
     if not cfg:
         raise ForgeError("FireStorm config not found", "install/run Zotac FireStorm once so it writes FireStorm_DID<id>.cfg", 3)
     default_w = n.power()["default_w"]
-    text = cfg.read_text(encoding="utf-8", errors="replace")
+    text = cfg.read_text(encoding="latin-1")   # every byte round-trips, whatever code page FireStorm wrote
     cp = configparser.RawConfigParser()
     cp.optionxform = str
     cp.read_string(text)
@@ -314,10 +342,15 @@ def export_firestorm(mapping: dict[int, str], dry=False):
     buf = io.StringIO()
     cp.write(buf, space_around_delimiters=False)
     tmp = cfg.with_suffix(".cfg.tmp")
-    tmp.write_text(buf.getvalue(), encoding="utf-8")
+    tmp.write_text(buf.getvalue(), encoding="latin-1")
     os.replace(tmp, cfg)
-    log("preset.firestorm", cfg=str(cfg), backup=str(backup), changes=changes)
+    # keep the oldest backup (the config before the forge touched it) and the newest (the rollback)
+    old = sorted(sub("backups").glob(f"{cfg.name}.*.bak"))
+    pruned = [str(b) for b in old[1:-1]]
+    for b in old[1:-1]:
+        b.unlink(missing_ok=True)
+    log("preset.firestorm", cfg=str(cfg), backup=str(backup), changes=changes, pruned=pruned)
     running = firestorm_running()
-    return {"cfg": str(cfg), "backup": str(backup), "written": changes, "firestorm_running": running,
+    return {"cfg": str(cfg), "backup": str(backup), "pruned_backups": pruned, "written": changes, "firestorm_running": running,
             "note": ("FireStorm is running and may write its old profiles back when it exits: close it, run this export again, "
                      "then reopen it" if running else "open FireStorm and pick the profile number")}

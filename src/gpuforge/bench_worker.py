@@ -28,6 +28,10 @@ import time
 import torch
 
 
+class _Temperature(C.Structure):  # nvmlTemperature_v1_t (same layout as gpuforge.nvml)
+    _fields_ = [("version", C.c_uint), ("sensorType", C.c_int), ("temperature", C.c_int)]
+
+
 class Telemetry(threading.Thread):
     """Samples NVML every 100 ms while a test runs."""
 
@@ -43,8 +47,21 @@ class Telemetry(threading.Thread):
 
     def _u(self, fn, *extra):
         v = C.c_uint()
-        rc = getattr(self.lib, fn)(self.dev, *extra, C.byref(v))
+        try:
+            rc = getattr(self.lib, fn)(self.dev, *extra, C.byref(v))
+        except AttributeError:
+            return None
         return v.value if rc == 0 else None
+
+    def _temp(self):
+        """nvmlDeviceGetTemperatureV first; the deprecated call only where the driver lacks it."""
+        try:
+            t = _Temperature(version=C.sizeof(_Temperature) | (1 << 24), sensorType=0)
+            if self.lib.nvmlDeviceGetTemperatureV(self.dev, C.byref(t)) == 0:
+                return t.temperature
+        except AttributeError:
+            pass
+        return self._u("nvmlDeviceGetTemperature", 0)
 
     def run(self):
         while self.running:
@@ -53,7 +70,7 @@ class Telemetry(threading.Thread):
                                      self._u("nvmlDeviceGetPowerUsage"),
                                      self._u("nvmlDeviceGetClockInfo", 0),
                                      self._u("nvmlDeviceGetClockInfo", 2),
-                                     self._u("nvmlDeviceGetTemperature", 0)))
+                                     self._temp()))
             time.sleep(0.1)
 
     def summary(self, mark):
@@ -61,10 +78,11 @@ class Telemetry(threading.Thread):
         if not s:
             return {}
         p = [x[1] / 1000 for x in s]
+        col = lambda i: [x[i] for x in s if x[i] is not None]   # one failed reading must not lose the rest
         return {"power_avg_w": round(statistics.mean(p), 1), "power_max_w": round(max(p), 1),
-                "gr_mhz_avg": round(statistics.mean(x[2] for x in s)),
-                "mem_mhz": round(statistics.median(x[3] for x in s)),
-                "temp_max_c": max(x[4] for x in s)}
+                "gr_mhz_avg": round(statistics.mean(col(2))) if col(2) else None,
+                "mem_mhz": round(statistics.median(col(3))) if col(3) else None,
+                "temp_max_c": max(col(4)) if col(4) else None}
 
 
 def timed(fn, seconds):

@@ -1,34 +1,66 @@
-"""Health checks, each with a fix. Toolchain, GPU discovery and the forge payload fail for
-different reasons, so they are reported separately."""
+"""Health checks, each with a fix. They fail for different reasons, so every check names its group:
+payload (the forge's own files), toolchain (Python, Git, Zig, a CUDA PyTorch), gpu (driver, card,
+presets), state (an unfinished sweep, the logon preset) and system (what the unlock route needs)."""
 from __future__ import annotations
 
 import shutil
 import sys
+import threading
 
 from . import bench, knowledge, presets, unlock
-from .util import ForgeError, forge_root, is_windows, load_json
+from .util import ForgeError, forge_root, is_admin, is_windows, load_json
 
 
-def _c(name, status, detail, fix=""):
-    return {"name": name, "status": status, "detail": detail, "fix": fix}
+def _c(group, name, status, detail, fix=""):
+    return {"group": group, "name": name, "status": status, "detail": detail, "fix": fix}
 
 
-def run(offline=False):
+def _background(fn):
+    """Start fn now, collect its result later: the slow probes (PowerShell, another Python) overlap."""
+    box = {}
+
+    def work():
+        try:
+            box["value"] = fn()
+        except Exception as e:  # a probe that breaks is a finding, reported by the check that reads it
+            box["error"] = e
+    t = threading.Thread(target=work, daemon=True)
+    t.start()
+
+    def result():
+        t.join()
+        if "error" in box:
+            raise box["error"]
+        return box["value"]
+    return result
+
+
+def run():
     checks, gpu = [], None
+    torch_python = _background(bench.find_torch_python)
+    if is_windows():
+        from . import system
+        bitlocker = _background(system.bitlocker_c)
     # payload
     try:
         lk = load_json(forge_root() / "tools.lock.json")
         knowledge.facts()
-        checks.append(_c("payload", "pass", f"lock ada-windows {lk['ada-windows']['commit'][:12]}, {len(presets.all_presets())} presets"))
-    except (OSError, ValueError, KeyError) as e:
-        checks.append(_c("payload", "fail", str(e), "reinstall the forge (Install.ps1)"))
+        checks.append(_c("payload", "payload", "pass", f"lock ada-windows {lk['ada-windows']['commit'][:12]}, {len(presets.all_presets())} presets"))
+    except (OSError, ValueError, KeyError, ForgeError) as e:
+        checks.append(_c("payload", "payload", "fail", str(e), getattr(e, "fix", "") or "reinstall the forge (Install.ps1)"))
     # toolchain
-    checks.append(_c("python", "pass" if sys.version_info >= (3, 10) else "fail", sys.version.split()[0], "install Python 3.10+"))
-    checks.append(_c("git", "pass" if shutil.which("git") else "warn", shutil.which("git") or "missing", "install Git (needed by 'unlock fetch')"))
-    z = unlock.find_zig()
-    checks.append(_c("zig", "pass" if z else "warn", str(z) if z else "pinned Zig 0.15.2 not found", "gpuforge setup --unlock"))
-    tp = bench.find_torch_python()
-    checks.append(_c("torch-python", "pass" if tp else "warn",
+    checks.append(_c("toolchain", "python", "pass" if sys.version_info >= (3, 10) else "fail", sys.version.split()[0], "install Python 3.10+"))
+    checks.append(_c("toolchain", "git", "pass" if shutil.which("git") else "warn", shutil.which("git") or "missing", "install Git (needed by 'unlock fetch')"))
+    try:
+        z = unlock.find_zig()
+    except (OSError, ValueError, KeyError):
+        z = None
+    checks.append(_c("toolchain", "zig", "pass" if z else "warn", str(z) if z else "pinned Zig not found", "gpuforge setup --unlock"))
+    try:
+        tp = torch_python()
+    except Exception:
+        tp = None
+    checks.append(_c("toolchain", "torch-python", "pass" if tp else "warn",
                      f"{tp['python']} ({tp['source']})" if tp else "no Python with CUDA PyTorch found: bench, tune and preset validate need one",
                      "gpuforge setup --torch, or set GPUFORGE_TORCH_PYTHON"))
     # GPU
@@ -38,22 +70,26 @@ def run(offline=False):
         gpu = n.status()
         dev = gpu["identity"]["pci"].get("device_id")
         c = knowledge.card(dev)
-        checks.append(_c("gpu", "pass", f"{gpu['identity']['name']} {dev} subsys {gpu['identity']['pci'].get('subsystem')} driver {gpu['identity']['driver']}"))
+        checks.append(_c("gpu", "gpu", "pass", f"{gpu['identity']['name']} {dev} subsys {gpu['identity']['pci'].get('subsystem')} driver {gpu['identity']['driver']}"))
         if c:
             ada = c["unlock"].get("ada-windows", "none")
-            checks.append(_c("unlock-admission", "pass" if ada in ("verified", "reported") else "warn",
+            checks.append(_c("gpu", "unlock-admission", "pass" if ada in ("verified", "reported") else "warn",
                              f"{c['name']}: ada-windows={ada}, linux={c['unlock'].get('linux-gpu-unlock')}, windows-gpu-unlock={c['unlock'].get('windows-gpu-unlock')}",
                              "" if ada != "none" else "no Windows unlock route admits this card"))
         else:
-            checks.append(_c("unlock-admission", "warn", f"{dev} not in the card table", "no known unlock route"))
-        checks.append(_c("presets", "pass" if presets.match(gpu["identity"]) else "warn",
-                         f"{len(presets.match(gpu['identity']))} presets for this card", "run 'gpuforge tune' to measure one"))
+            checks.append(_c("gpu", "unlock-admission", "warn", f"{dev} not in the card table", "no known unlock route"))
+        mine = presets.match(gpu["identity"])
+        here = [p for p in mine if not p.get("measured_on_board")]
+        checks.append(_c("gpu", "presets", "pass" if here else "warn",
+                         f"{len(here)} presets for this card" if here or not mine
+                         else f"{len(mine)} presets from another board of this chip (proposals, not measured here)",
+                         "run 'gpuforge tune', then 'gpuforge preset from-tune', to measure this card"))
     except ForgeError as e:
-        checks.append(_c("gpu", "fail", str(e), e.fix))
+        checks.append(_c("gpu", "gpu", "fail", str(e), e.fix))
     # tuning safety state
     from . import persist, tune
     j = tune.interrupted()
-    checks.append(_c("sweep-journal", "warn" if j else "pass",
+    checks.append(_c("state", "sweep-journal", "warn" if j else "pass",
                      (f"a sweep stopped during {j.get('pending') or 'its setup'} ({j.get('t')})"
                       + (f": {j['note']}" if j.get("note") else "")) if j else "no interrupted sweep",
                      ("'gpuforge oc reset --elevate' puts the card at stock and closes it (the next tune or preset validate "
@@ -61,29 +97,41 @@ def run(offline=False):
     ps = persist.state()
     if ps:
         trip = ps.get("tripped")
-        checks.append(_c("logon-preset", "warn" if trip else "pass",
+        checks.append(_c("state", "logon-preset", "warn" if trip else "pass",
                          f"'{ps.get('preset')}' " + (f"NOT applied: {trip.get('reason')}" if trip else f"armed {ps.get('armed')}"),
                          f"gpuforge events; then 'gpuforge persist install {ps.get('preset')}' to arm it again" if trip else ""))
-    # system (Windows)
+    # system (Windows): what the unlock route needs. A value that could not be read is never shown as "off".
     if is_windows():
-        from . import system
-        sb, fs = system.secure_boot(), system.fast_startup()
-        checks.append(_c("secure-boot", "warn" if sb else "pass", f"Secure Boot {'on' if sb else 'off'}",
-                         "unlock route needs it off: BIOS > Boot > Secure Boot > OS Type 'Other OS' (ASUS)" if sb else ""))
-        checks.append(_c("fast-startup", "warn" if fs else "pass", f"Fast Startup {'on' if fs else 'off'}",
-                         "powercfg /h off  (elevated)  or Control Panel > Power Options > uncheck 'Turn on fast startup'" if fs else ""))
-        bl = system.bitlocker_c()
-        on = bl.get("protection") in ("On", "1", "Encrypting/Suspended")
-        checks.append(_c("bitlocker", "warn" if on else "pass", f"C: {bl.get('protection')} ({bl.get('source')})",
-                         "turn off BitLocker / Device Encryption before installing the unlock" if on else ""))
-        nv = [a for a in system.display_adapters() if "PCI\\VEN_" in str(a.get("PNPDeviceID", ""))]
-        checks.append(_c("display-adapters", "pass" if len(nv) == 1 else "warn", ", ".join(a.get("Name", "?") for a in nv),
+        def onoff(name, label, value, fix_on, fix_unknown):
+            if value is None:
+                return _c("system", name, "warn", f"{label} state could not be read", fix_unknown)
+            return _c("system", name, "warn" if value else "pass", f"{label} {'on' if value else 'off'}", fix_on if value else "")
+        checks.append(onoff("secure-boot", "Secure Boot", system.secure_boot(),
+                            "unlock route needs it off: BIOS > Boot > Secure Boot > OS Type 'Other OS' (ASUS)",
+                            "legacy (CSM) boot has no Secure Boot state: the unlock route needs UEFI boot; 'gpuforge unlock check' (elevated) decides"))
+        checks.append(onoff("fast-startup", "Fast Startup", system.fast_startup(),
+                            "powercfg /h off  (elevated)  or Control Panel > Power Options > uncheck 'Turn on fast startup'",
+                            "check Control Panel > Power Options > 'Turn on fast startup'; 'gpuforge unlock check' (elevated) decides"))
+        try:
+            bl = bitlocker()
+        except Exception as e:
+            bl = {"protection": f"not readable ({type(e).__name__})", "state": "unknown", "source": "-"}
+        checks.append(_c("system", "bitlocker", "pass" if bl["state"] == "off" else "warn", f"C: {bl.get('protection')} ({bl.get('source')})",
+                         "" if bl["state"] == "off" else
+                         "turn off BitLocker / Device Encryption and wait for decryption before installing the unlock" if bl["state"] == "on"
+                         else "the state is not a plain 'off': 'gpuforge unlock check' (elevated) reads it exactly"))
+        nv = system.display_adapters()
+        checks.append(_c("system", "display-adapters", "pass" if len(nv) == 1 else "warn", ", ".join(a.get("Name", "?") for a in nv) or "none found",
                          "the unlock route needs exactly one PCI display adapter (disable the iGPU in BIOS)" if len(nv) != 1 else ""))
         mons = system.monitors()
-        checks.append(_c("monitors", "pass" if len(mons) == 1 else "warn", f"{len(mons)} monitor(s)",
+        checks.append(_c("system", "monitors", "pass" if len(mons) == 1 else "warn", f"{len(mons)} monitor(s)",
                          "the one 4080 SUPER report stopped at 'ownership' with three displays; trial with one" if len(mons) > 1 else ""))
-        from .util import is_admin
-        checks.append(_c("elevated", "pass" if is_admin() else "info", "administrator" if is_admin() else "normal user",
-                         "" if is_admin() else "oc/tune/preset apply/unlock install need an elevated terminal"))
+        checks.append(_c("system", "elevated", "pass" if is_admin() else "info", "administrator" if is_admin() else "normal user",
+                         "" if is_admin() else "oc/tune/preset apply/unlock install need an elevated terminal (or --elevate)"))
     fails = [c for c in checks if c["status"] == "fail"]
-    return {"checks": checks, "gpu": gpu, "ok": not fails}
+    groups = {}
+    for c in checks:
+        g = groups.setdefault(c["group"], "pass")
+        if c["status"] == "fail" or (c["status"] == "warn" and g == "pass"):
+            groups[c["group"]] = c["status"]
+    return {"checks": checks, "groups": groups, "gpu": gpu, "ok": not fails}

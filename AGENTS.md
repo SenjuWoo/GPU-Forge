@@ -34,6 +34,7 @@ Tuning (games and AI):
 ```
 gpuforge oc status
 gpuforge tune                      # elevated, ~12 min, stock clocks between steps, restores the original values
+gpuforge tune --quick --budget 8   # iterating: thinned ramp, short checks, stops at the budget; never preset evidence
 gpuforge preset from-tune          # presets from the newest uncontended results, clamped by every recorded failure
 gpuforge preset validate <id>      # fixed-point soak at the game memory clock; records 'validated'
 gpuforge preset list | apply <id> | firestorm --slot 1=<id>
@@ -53,7 +54,8 @@ gpuforge events --hours 24         # driver resets / bugchecks / WHEA = not stab
 
 ## Module map (`src/gpuforge/`)
 
-cli (parser, JSON contract, generated capabilities) - util (errors, home, PowerShell, admin) - nvml (ctypes
+cli (parser, JSON contract, generated capabilities) - verify (the gate) - lock (machine GPU lock) - util (errors,
+home, PowerShell, event log, admin) - nvml (ctypes
 NVML: identity, offsets, power, clock locks) - system (Secure Boot, Fast Startup, BitLocker, displays) -
 knowledge (facts, cards, plan routes) - doctor - bench + bench_worker (torch worker, runs under any CUDA
 torch python, load-gated handshake) - tune (mem/core/uv sweeps, soak, crash journal) - presets (apply, FireStorm
@@ -74,9 +76,13 @@ unlock (fetch, Zig, reproducible build, installer driver).
   and run again. `tools/deadman-check.py` (elevated) checks the worker's stock-clock fallback on new hardware.
   After an unfinished sweep, `gpuforge oc reset --elevate` is the way back: it writes stock values, records the
   step and closes the journal.
+- One GPU load at a time: `bench`, `tune` and `preset validate` hold the machine's GPU lock. Exit 3 naming a
+  holder means wait; `--no-lock` only when the holder is known to be gone.
 - Memory units: NVML/Afterburner = 2 x FireStorm. Convert, never mix.
 - Writable state lives in `.gpuforge/` (results, upstream checkout, backups, logs).
 
 ## Gate
 
-`python tests/run_tests.py` (offline). On a machine with the card: `gpuforge doctor`, `gpuforge bench --quick`.
+`gpuforge verify` (offline: data, pins, every command in the docs against the parser, the test suite; `--quick`
+skips the suite, well under a second). It passes when `data.failures` is empty. On a machine with the card:
+`gpuforge doctor`, `gpuforge bench --quick`.

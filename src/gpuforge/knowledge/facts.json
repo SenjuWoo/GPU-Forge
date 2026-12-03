@@ -34,8 +34,8 @@
    "id": "unlock-ada-windows-repro",
    "tier": "measured",
    "topic": "unlock",
-   "text": "gpuunlock.efi at gpu-unlock-for-windows 84c170b rebuilds byte-identical on Windows with Zig 0.15.2: SHA-256 e2780f1a0790c5684b6555480aad8a7794f7e04ffa3f54b885bceb5c539bc231, 96256 bytes.",
-   "source": "gpuforge unlock build (2026-12-01)"
+   "text": "gpuunlock.efi at gpu-unlock-for-windows 35c302f (and 84c170b before it) rebuilds byte-identical on Windows with Zig 0.15.2: SHA-256 e2780f1a0790c5684b6555480aad8a7794f7e04ffa3f54b885bceb5c539bc231, 96256 bytes.",
+   "source": "gpuforge unlock build (2026-12-01, 2026-12-03)"
   },
   {
    "id": "mem-offset-units",

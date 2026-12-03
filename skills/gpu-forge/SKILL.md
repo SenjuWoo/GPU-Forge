@@ -14,7 +14,8 @@ one JSON object; read `errors[].fix`.
 - BIOS changes, BitLocker and reboots are the user's; prepare them with `gpuforge unlock check` and hand over the exact steps from `docs/UNLOCK.md`.
 - Writes need elevation (NVML returns 4 otherwise): add `--elevate` to one command, or batch with `tools/elevated-session.ps1 -Steps "a;b;c"` (one UAC prompt either way).
 - Tuning runs toward failure by nature. Use `gpuforge tune` with its defaults (ceilings, load-gated clocks, failure memory); do not hand-apply untested offsets with `oc set`, and do not raise `--mem-max` / `--core-max` toward a recorded failure. After a crash: `gpuforge doctor`, `gpuforge events`, then tune again.
-- `gpuforge preset validate <id>` soaks a preset before you recommend it.
+- `gpuforge preset validate <id>` soaks a preset before you recommend it. `tune --quick` results are for iterating and never back a preset.
+- `bench`, `tune` and `preset validate` take the machine's GPU lock; on exit 3 naming a holder, wait for that run.
 - Memory offset units: NVML/Afterburner = 2 x FireStorm.
 - A preset is `measured` only with a tune file behind it; confirm in a real game and `gpuforge events`.
 

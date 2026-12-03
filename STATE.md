@@ -1,19 +1,27 @@
 # STATE - GPU-Forge
 
-- **Version:** 0.1.2 (single source: `src/gpuforge/__init__.py`; mirrors VERSION, CHANGELOG, test-enforced)
+- **Version:** 0.2.0 (single source: `src/gpuforge/__init__.py`; mirrors VERSION and CHANGELOG, checked by `gpuforge verify`)
 - **Goal:** owner forge for NVIDIA GPU work: RTX 40 tensor unlock on Windows, measured presets for the
   RTX 4080 SUPER Zotac Trinity (gaming + AI image generation), benchmarks and stability evidence.
-- **Build/run:** `python tests/run_tests.py`; `gpuforge doctor` (or `gpuforge.cmd doctor` from the checkout).
-  One elevated command: add `--elevate`. Several: `tools/elevated-session.ps1 -Steps "a;b;c"` (one UAC prompt).
-- **Logs:** `.gpuforge/logs/gpuforge.jsonl`; results `.gpuforge/results/`; upstream installer log
-  `%ProgramData%\GPU-Unlock\installer.log`.
-- **Last known good:** 0.1.2 (85 offline tests green, 67 of 67 safety mutations caught, doctor green on the
-  reference card; release archive install-tested from the published asset of 0.1.0).
+- **Build/run:** `gpuforge verify` is the gate (`--quick` while iterating); `gpuforge doctor` on hardware
+  (`gpuforge.cmd <command>` from the checkout). One elevated command: add `--elevate`. Several:
+  `tools/elevated-session.ps1 -Steps "a;b;c"` (one UAC prompt).
+- **Release:** push, wait for CI on that commit, then push the tag `vX.Y.Z`: `.github/workflows/release.yml`
+  builds the archive (`tools/build_release.py`), attests it and publishes it with `SHA256SUMS` and a manifest.
+- **Logs:** `.gpuforge/logs/gpuforge.jsonl` (rotates at 2 MiB); results `.gpuforge/results/`; upstream installer
+  log `%ProgramData%\GPU-Unlock\installer.log`.
+- **Last known good:** 0.2.0 (`gpuforge verify` clean with 108 tests, doctor green on the reference card).
+  Rollback: tag `v0.1.2`.
+
+## NEXT ACTION
+- Nothing is in progress. PLAN.md rows U1-U20 carry the 0.2.0 evidence. The next useful hardware step is a
+  full `gpuforge tune` and `gpuforge preset validate daily` on the 0.2.0 code with the card idle (see Open
+  items: driver events on 2026-12-03).
 
 ## Done
 - CLI: doctor, plan, facts, card, oc, bench, tune, preset (incl. validate), persist (guarded), events, unlock,
   results, capabilities; `--elevate` on any command.
-- Unlock route pinned (gpu-unlock-for-windows 84c170b) and reproduced: EFI rebuilt byte-identical with Zig 0.15.2.
+- Unlock route pinned (gpu-unlock-for-windows 35c302f since 0.2.0) and reproduced: EFI rebuilt byte-identical with Zig 0.15.2.
   Installer scripts reviewed (no upload, obfuscation or extra persistence). Elevated `unlock check` fails only on
   Secure Boot on the reference machine.
 - Tuner hardened in two rounds after a sweep bugchecked the reference machine (memory +4000 NVML left applied
@@ -33,8 +41,9 @@
   unlock build, release archive from `tools/build_release.py`.
 - MSIX redirect repaired: earlier installs run from the desktop app's agent shell had landed in the app's package
   cache (`LocalCache\Local\GPUForge`), invisible to other terminals. Reinstalled from an unpackaged terminal into
-  real `%LOCALAPPDATA%\GPUForge`, proven without the redirected copy, which was then removed. The installers now
-  refuse a packaged process (`tools/packaged-guard.ps1`). Run installs from the Terminal panel or a Start-menu terminal.
+  real `%LOCALAPPDATA%\GPUForge`, proven without the redirected copy, which was then removed. Since 0.2.0 the
+  installers work from such a shell: the install folder is created outside the app container and proven with a
+  write (`tools/packaged-guard.ps1`).
 - Upstream docs PR windows-GPU-UNLOCK#557 (RTX 40 status row, EN + KO), open.
 
 ## Next
@@ -48,5 +57,11 @@
 - Unlock not installed on the reference card: its owner keeps Secure Boot on for kernel anti-cheat games, and the
   unlock route needs it off (docs/UNLOCK.md, Secure Boot and anti-cheat). Deferred until an AI-only session.
 - Presets are compute-validated; the final check is a long session in a demanding game + `gpuforge events`.
+- The System log holds 67 nvlddmkm 13 (graphics exception) and 4 nvlddmkm 153 events on 2026-12-03 between
+  12:00 and 14:00, with `daily` (+135 core, +1000 NVML memory) applied and the card under another program's
+  load. No bugcheck or unclean shutdown, so the logon guard did not trip. Whether the preset or the program
+  caused them is not known: run `gpuforge preset validate daily` with the card idle, and lower the preset if
+  it fails or the events return.
+- 0.2.0 was not run against the card under load (tune, soak, bench): offline suite only for those paths.
 - No full multi-step sweep has run since round 1; later rounds have a one-step soak, the dead-man check and the
   offline suite behind them (see VALIDATION.md).

@@ -36,5 +36,17 @@
   presets FireStorm cannot hold (clock caps). `persist status` warns when both are active.
 - **Undervolt by clock cap.** No curve editor exists in NVML; offset + locked max clock gives the same flat-curve
   result and is scriptable. Persisted with a logon task because clock locks reset at reboot.
+- **A state that could not be read is never shown as "off".** Secure Boot, Fast Startup, BitLocker, the event log
+  and a build receipt each have a third answer, and the cautious branch takes it.
+- **Another board's presets are proposals.** The same chip with a different cooler, VRM and memory has different
+  limits, so a preset measured elsewhere loses its `measured` tier and its soak on this card.
+- **One gate.** `gpuforge verify` is the done-check for people, agents and CI; it returns failures as data. The
+  docs cannot name a command or option the parser lacks, because the gate parses them.
+- **One GPU load per machine.** Load commands share a lock file with the other forges on the PC; it is advisory
+  (`--no-lock`), never a reason a run cannot happen.
+- **Quick results are never evidence.** Speed for iterating is bought by thinning the ramp, so only failures
+  from a quick sweep are kept.
+- **In-process system reads.** Registry and display facts come from winreg and user32; PowerShell is started
+  only where nothing else answers (BitLocker, the event log), and slow probes run side by side.
 - **Elevation is asked for, never taken.** Commands fail with exit 3 and a fix; `--elevate` reruns one command
   behind a UAC prompt, and `tools/elevated-session.ps1` batches several elevated steps behind one prompt.

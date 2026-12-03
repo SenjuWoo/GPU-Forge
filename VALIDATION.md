@@ -1,4 +1,4 @@
-# VALIDATION - GPU-Forge 0.1.2
+# VALIDATION - GPU-Forge 0.2.0
 
 Reference hardware: RTX 4080 SUPER `10de:2702` subsys `19da:4702` (Zotac Trinity), VBIOS 95.03.44.00.dd, driver
 621.40, Windows 11, AM5 board with ASUS UEFI.
@@ -7,16 +7,21 @@ Reference hardware: RTX 4080 SUPER `10de:2702` subsys `19da:4702` (Zotac Trinity
 
 | Claim | Command | Result |
 |---|---|---|
-| Offline suite | `python tests/run_tests.py` | 85 tests OK (23 core, 62 safety: tuner, logon guard, real parent handshake, the real worker with torch and NVML replaced) |
-| Tests bind the safety rules | 67 single-behaviour mutations of `src/` in a scratch copy | 67 of 67 turn the suite red |
+| Gate | `gpuforge verify` | no failures: version mirrors, facts, cards, presets, pins, 135 documented commands parsed against the parser, source compiles, 108 offline tests (core, safety, command surface, installers) |
+| Tests bind the safety rules (0.1.0, not repeatable) | 67 single-behaviour mutations of `src/` in a scratch copy | 67 of 67 turned the suite red. The mutation list was not kept in the repository, so this is a record of that run, not a check anyone can run again |
 | Install | `Install.ps1 -Full` | venv, launcher on PATH, skill copied, optional parts reported ready |
 | Fresh install from the release archive | archive extracted into a temp folder with a space in its path; `Install.ps1 -Torch -Unlock -Yes`, then `gpuforge setup`, `gpuforge bench --quick` through the launcher, then `Uninstall.ps1` | PyTorch 2.14.1+cu126 downloaded and used by the benchmark (FP16 107.5 TFLOPS, 0 wrong results); EFI rebuilt to the pinned hash; uninstall removed the launcher and the PATH entry. About 3 minutes on a fast line, 4.1 GB on disk |
-| Installer refuses a packaged process | `tests/test_core.py` PackagedGuard; `Install.ps1 -DryRun` in an agent shell of the desktop app and in its Terminal panel | agent shell: exit 1 with the one-line reason (probe write landed in the package cache); Terminal panel: dry run proceeds; both tests failed before the guard existed |
-| Installer round trip on a clean machine | CI, Windows runners: `Install.ps1`, launcher, `gpuforge setup --all --dry-run`, `Uninstall.ps1` | pass on Python 3.10 and 3.13 |
-| Doctor on hardware | `gpuforge doctor` | GPU, admission `reported`, no interrupted sweep, logon preset armed; Secure Boot on and Fast Startup on (warn) |
-| Pinned upstream fetch | `gpuforge unlock fetch` | HEAD 84c170b997aa..., clean, manifest hash = lock |
+| Installer from a packaged (MSIX) agent shell | `tests/test_install.py` PackagedGuard, run inside a desktop app's agent shell | the install folder is created outside the app container through a WMI-started process and proven with a write that an outside process sees; a state folder inside a package cache is still refused before any write |
+| Update keeps the card's history | `tests/test_install.py` StateMove; CI installs twice, then installs this commit's archive from a second folder | `.gpuforge` moves to the new folder once; nothing moves when both hold files, on `-NoStateMove`, or in a dry run |
+| Installer round trip on a clean machine | CI, Windows runners | see the run for the release commit (STATE.md) |
+| Doctor on hardware (0.2.0) | `gpuforge doctor` | 0.5 s (was 5.6 s); payload, toolchain, gpu, state pass; system warns on Secure Boot on and Fast Startup on |
+| Unreadable event log | `util.win_events` against a log that does not exist; the same test in the suite | raises; an empty window of the real System log is an empty list |
+| Stale build receipt | pin moved in `tools.lock.json`, then `gpuforge setup` | unlock build reported not ready until `gpuforge unlock build` reproduced the EFI at the new commit |
+| NVML temperature call | `nvmlDeviceGetTemperatureV` on driver 621.40 | rc 0, same reading as the deprecated call |
+| Driver event detail | `gpuforge events --hours 12` | nvlddmkm 13 and 153 events listed with the driver's own text |
+| Pinned upstream fetch | `gpuforge unlock fetch` | HEAD 35c302fb39f2..., clean, manifest hash = lock |
 | Reproduced EFI | `gpuforge unlock build` | built = shipped = pinned `e2780f1a...c231`, 96256 B |
-| Installer script review | read-only review | no upload, no obfuscation, no extra persistence; format target = freshly created partition only |
+| Installer script review | read-only review of the full installer at 84c170b and of the diff to 35c302f | no upload, no obfuscation, no extra persistence; format target = freshly created partition only; the diff adds a read of the UEFI `BootCurrent` variable and one HKLM value to `status` |
 | Installer check (elevated) | `gpuforge unlock check` | fails on Secure Boot only; a partition candidate exists |
 | NVML reads as user / writes need admin | `gpuforge oc status`, `oc set` | reads OK; write rc 4 |
 | Memory unit mapping | FireStorm +430 vs NVML +860 vs nvidia-smi 11931 MHz | NVML = 2 x FireStorm |
@@ -57,4 +62,10 @@ Raw files: `evidence/rtx4080s-zotac-trinity/`.
   System log and a non-elevated run of the real worker.
 - A real system crash against the journal and logon guard: covered by offline tests and by real event data, not
   by crashing a PC again.
-- `gpuforge tune` on a card other than the reference one; Python 3.10/3.13 and Linux runs happen in CI.
+- `gpuforge tune` on a card other than the reference one; Python 3.10/3.14/3.15 and Linux runs happen in CI.
+- Anything that loads or writes the card with the 0.2.0 code: `tune` (including `--quick` / `--budget`),
+  `preset validate`, `bench` and the GPU lock under two real loads. The card was in use by its owner during
+  this release, and an elevated sweep needs their go-ahead; these paths are covered by the offline suite with
+  the driver and the worker replaced.
+- The `unlock status` warning for a skipped firmware start (needs an installed unlock on a board that ignores
+  the boot order).

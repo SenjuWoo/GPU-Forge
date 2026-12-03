@@ -1,7 +1,6 @@
 """Shared helpers: errors with fixes, forge home, PowerShell calls, admin check."""
 from __future__ import annotations
 
-import ctypes
 import json
 import os
 import subprocess
@@ -84,6 +83,7 @@ def is_admin() -> bool:
     if not is_windows():
         return os.geteuid() == 0 if hasattr(os, "geteuid") else False
     try:
+        import ctypes
         return bool(ctypes.windll.shell32.IsUserAnAdmin())
     except OSError:
         return False
@@ -97,8 +97,11 @@ def require_admin(what: str):
 
 def powershell(script: str, timeout=60) -> str:
     """Run a PowerShell snippet (argv, no shell string) and return stdout."""
-    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
-                       capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
+                           capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
     return r.stdout.strip()
 
 
@@ -106,9 +109,12 @@ def powershell_list(script: str, timeout=60) -> list:
     """Run a query and return its objects as a list. Raises when PowerShell did not complete, so a
     source that could not be read is never mistaken for an empty one."""
     mark = "GPUFORGE-RESULT:"
-    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
-                        f"$r = @({script}); '{mark}' + (ConvertTo-Json -InputObject $r -Depth 4 -Compress)"],
-                       capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
+                            f"$r = @({script}); '{mark}' + (ConvertTo-Json -InputObject $r -Depth 4 -Compress)"],
+                           capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise ForgeError(f"a PowerShell query did not complete ({type(e).__name__})", "run the command again") from e
     line = next((x for x in reversed((r.stdout or "").splitlines()) if x.startswith(mark)), None)
     if line is None:
         raise ForgeError("a PowerShell query did not complete", ((r.stderr or "").strip()[:200] or "run the command again"))
@@ -121,6 +127,16 @@ def powershell_list(script: str, timeout=60) -> list:
     if data is None:
         return []
     return data if isinstance(data, list) else [data]
+
+
+def win_events(filter_ht: str, pipeline: str = "", timeout=60) -> list:
+    """Events from a Windows log through Get-WinEvent -FilterHashtable @{<filter_ht>}, piped into
+    <pipeline>. 'No event matches' is the only empty answer: a log that cannot be opened or read
+    (missing, access denied, service stopped) raises, like every other failure of the query."""
+    q = ("$(try { Get-WinEvent -FilterHashtable @{" + filter_ht + "} -ErrorAction Stop } "
+         "catch { if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { throw } })"
+         + (" | " + pipeline if pipeline else ""))
+    return powershell_list(q, timeout=timeout)
 
 
 def powershell_json(script: str, timeout=60):

@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 
-from .util import ForgeError, home, is_windows, load_json, log, powershell_list, require_admin, write_json
+from .util import ForgeError, home, is_windows, load_json, log, require_admin, win_events, write_json
 
 TASK = "GPU-Forge preset"
 UNCLEAN = {("Microsoft-Windows-Kernel-Power", 41), ("EventLog", 6008), ("Microsoft-Windows-WER-SystemErrorReporting", 1001)}
@@ -47,10 +47,10 @@ def unclean_shutdowns_since(epoch: float):
     if not is_windows():
         return []
     start = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(epoch))
-    q = (f"Get-WinEvent -FilterHashtable @{{LogName='System'; Id=41,6008,1001; StartTime=[datetime]'{start}'}} "
-         "-ErrorAction SilentlyContinue | Select-Object ProviderName,Id,@{n='t';e={$_.TimeCreated.ToString('s')}},"
-         "@{n='msg';e={($_.Message -replace '\\s+',' ').Substring(0,[Math]::Min(160,$_.Message.Length))}}")
-    return [e for e in powershell_list(q, timeout=90) if (e.get("ProviderName"), e.get("Id")) in UNCLEAN]
+    ev = win_events(f"LogName='System'; Id=41,6008,1001; StartTime=[datetime]'{start}'",
+                    "Select-Object ProviderName,Id,@{n='t';e={$_.TimeCreated.ToString('s')}},"
+                    "@{n='msg';e={($_.Message -replace '\\s+',' ').Substring(0,[Math]::Min(160,$_.Message.Length))}}", timeout=90)
+    return [e for e in ev if (e.get("ProviderName"), e.get("Id")) in UNCLEAN]
 
 
 def guard(st: dict, shutdowns: list, journal) -> str | None:
@@ -82,7 +82,7 @@ def status():
 def install(preset: str):
     require_admin("installing the logon task")
     from . import presets
-    presets.get(preset, None)
+    presets.get(preset, presets.identity_or_none())   # a preset of this card, not of any card on file
     cmd = f"{_launcher()} persist run"
     r = subprocess.run(["schtasks", "/Create", "/F", "/TN", TASK, "/SC", "ONLOGON", "/RL", "HIGHEST", "/DELAY", "0000:20", "/TR", cmd],
                        capture_output=True, text=True)

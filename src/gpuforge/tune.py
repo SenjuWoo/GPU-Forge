@@ -19,6 +19,11 @@ Safety rules (each one exists because a sweep on the reference card broke it):
   7. A step that could not be judged (worker would not start, out of memory, event log
      unreadable, process killed) is inconclusive: the ramp stops there, and it is neither
      a pass nor a recorded failure.
+  8. Every phase stops at its first failing step, the undervolt caps included: a cap that
+     fails says the offsets fail, and the remaining caps would load them again.
+
+Quick mode (every other ramp step, short checks) and a time budget exist for iterating. A
+quick sweep's failures count like any other; its passes never become a 'measured' preset.
 """
 from __future__ import annotations
 
@@ -43,6 +48,9 @@ MEM_FAIL_GAP_NVML = 2000           # distance kept below any step that failed
 CORE_MARGIN = 30
 CORE_FAIL_GAP = 60
 BUSY_PCT = 15                      # idle GPU utilisation above this between steps = another app is loading it
+# (seconds per timed test, seconds of error check) per phase: full, and quick mode
+TIMES = {"mem": (6, 12), "core": (6, 20), "uv": (8, 10)}
+TIMES_QUICK = {"mem": (3, 5), "core": (3, 8), "uv": (4, 5)}
 
 RESET_IDS = {13, 14, 153}          # nvlddmkm: graphics exception, TDR, recovered reset
 DISPLAY_RESET_IDS = {4101}         # Display: driver stopped responding and recovered
@@ -51,14 +59,13 @@ DISPLAY_RESET_IDS = {4101}         # Display: driver stopped responding and reco
 def driver_resets_since(epoch: float):
     """nvlddmkm / Display reset events since epoch seconds (System log, readable without elevation).
     Raises when the log could not be read."""
-    from .util import powershell_list
+    from .util import win_events
     if not is_windows():
         return []
     start = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(epoch))
-    q = (f"Get-WinEvent -FilterHashtable @{{LogName='System'; StartTime=[datetime]'{start}'}} -ErrorAction SilentlyContinue | "
-         "Where-Object { $_.ProviderName -in 'nvlddmkm','Display' } | Select-Object ProviderName,Id,"
-         "@{n='t';e={$_.TimeCreated.ToString('s')}}")
-    ev = powershell_list(q, timeout=60)
+    ev = win_events(f"LogName='System'; StartTime=[datetime]'{start}'",
+                    "Where-Object { $_.ProviderName -in 'nvlddmkm','Display' } | Select-Object ProviderName,Id,"
+                    "@{n='t';e={$_.TimeCreated.ToString('s')}}", timeout=60)
     return [e for e in ev if (e.get("ProviderName") == "nvlddmkm" and e.get("Id") in RESET_IDS)
             or (e.get("ProviderName") == "Display" and e.get("Id") in DISPLAY_RESET_IDS)]
 
@@ -72,6 +79,12 @@ def mem_steps(ceiling: int):
         s.append(x)
         x += MEM_STEP_ABOVE
     return s
+
+
+def thin(steps):
+    """Quick mode: every other step, always keeping the first and the last (the ceiling is still tested)."""
+    s = list(steps)
+    return s if len(s) < 4 else sorted(set(s[::2]) | {s[-1]})
 
 
 def _pass_fail(steps, phase, key):
@@ -285,6 +298,8 @@ def absorb_crash(clear=False):
         info["crashed"] = _system_went_down(d.get("epoch") or 0)
         if d.get("pending") and d.get("file"):
             tf = Path(d["file"])
+            if not tf.parent.exists():  # the forge home moved (an update): the record belongs to today's results
+                tf = sub("results") / tf.name
             try:
                 td = load_json(tf)
                 if not isinstance(td, dict) or not isinstance(td.get("steps"), list):
@@ -510,19 +525,33 @@ def _stopped(r):
 
 
 def run(phases=("mem", "core", "uv"), label="sweep", power_w=None, core_steps=None, wait_idle_min=1,
-        mem_max=None, core_max=None, deps=None):
+        mem_max=None, core_max=None, quick=False, budget_min=None, deps=None):
     _need_torch(deps)
     crash = absorb_crash()
     s = Sweep(label, distrust_original=bool(crash), **(deps or {}))
-    rec, warnings = {}, []
+    rec, warnings, skipped = {}, [], []
+    times = TIMES_QUICK if quick else TIMES
+    deadline = None if budget_min is None else time.monotonic() + budget_min * 60
+
+    def out_of_time(what):
+        """True once the time budget is used up; the step that would have run is listed as skipped."""
+        if deadline is not None and time.monotonic() >= deadline:
+            skipped.append(what)
+            return True
+        return False
     try:
         s.data["idle_before_start"] = s.wait_idle(wait_idle_min)
         if crash:
             s.data["previous_sweep"] = crash
+        if quick:
+            s.data["quick"] = True
+        if budget_min is not None:
+            s.data["budget_min"] = budget_min
         known = known_limits(s.identity)
         if power_w is None:
             power_w = s.n.power()["max_w"]
-        s.n.set_power(power_w)
+        if power_w:  # None on a card without an adjustable power limit
+            s.n.set_power(power_w)
         s.data["power_w"] = power_w
 
         # ceilings: default, and below anything that already failed on this card
@@ -545,8 +574,14 @@ def run(phases=("mem", "core", "uv"), label="sweep", power_w=None, core_steps=No
         # 1) memory: error-checked ramp at stock core
         best_mem = 0
         if "mem" in phases:
-            for m in mem_steps(mem_ceiling):
-                if _stopped(s.step("mem", 0, m, None, "membw,errors", 6, 12)):
+            todo = mem_steps(mem_ceiling)
+            if quick:
+                skipped += [f"mem +{m} (quick)" for m in todo if m not in thin(todo)]
+                todo = thin(todo)
+            for m in todo:
+                if out_of_time(f"mem +{m} (time budget)"):
+                    continue
+                if _stopped(s.step("mem", 0, m, None, "membw,errors", *times["mem"])):
                     break
             rec["mem"] = recommend_mem(s.data["steps"], known["mem_fail_nvml"])
             best_mem = rec["mem"]["recommended_nvml"]
@@ -556,8 +591,14 @@ def run(phases=("mem", "core", "uv"), label="sweep", power_w=None, core_steps=No
         # 2) core: error-checked ramp at the memory pick
         best_core = None
         if "core" in phases:
-            for c in [x for x in (core_steps or CORE_STEPS) if x <= core_ceiling]:
-                if _stopped(s.step("core", c, best_mem, None, "fp16,errors", 6, 20)):
+            todo = [x for x in (core_steps or CORE_STEPS) if x <= core_ceiling]
+            if quick and not core_steps:   # steps the caller named are run as named
+                skipped += [f"core +{c} (quick)" for c in todo if c not in thin(todo)]
+                todo = thin(todo)
+            for c in todo:
+                if out_of_time(f"core +{c} (time budget)"):
+                    continue
+                if _stopped(s.step("core", c, best_mem, None, "fp16,errors", *times["core"])):
                     break
             rec["core"] = recommend_core(s.data["steps"], known["core_fail"])
             best_core = rec["core"]["recommended"]
@@ -573,30 +614,40 @@ def run(phases=("mem", "core", "uv"), label="sweep", power_w=None, core_steps=No
                     best_core = (prior.get("core") or {}).get("recommended", 0)
                 if "mem" not in phases:
                     best_mem = (prior.get("mem") or {}).get("recommended_nvml", 0)
-            ref = s.step("uv", best_core, best_mem, None, "fp16,bf16,errors", 8, 10)
-            rows = []
-            if not _stopped(ref):
-                for cap in uv_caps(ref):
-                    r = s.step("uv", best_core, best_mem, cap, "fp16,bf16,errors", 8, 10)
-                    if _stopped(r):
-                        continue
-                    p = (r.get("fp16_tel") or {}).get("power_avg_w")
-                    ok = p and isinstance(r["fp16"], (int, float))
-                    rows.append({"cap": cap, "fp16": r["fp16"], "power_w": p,
-                                 "tflops_per_w": round(r["fp16"] / p, 4) if ok else None})
-            rec["uv"] = recommend_uv(ref, rows)
+            if not out_of_time("uv (time budget)"):
+                ref = s.step("uv", best_core, best_mem, None, "fp16,bf16,errors", *times["uv"])
+                rows = []
+                if not _stopped(ref):
+                    for cap in uv_caps(ref):
+                        if out_of_time(f"uv cap {cap} (time budget)"):
+                            continue
+                        r = s.step("uv", best_core, best_mem, cap, "fp16,bf16,errors", *times["uv"])
+                        if _stopped(r):   # rule 8: the offsets failed at this cap, do not load them again
+                            break
+                        p = (r.get("fp16_tel") or {}).get("power_avg_w")
+                        ok = p and isinstance(r["fp16"], (int, float))
+                        rows.append({"cap": cap, "fp16": r["fp16"], "power_w": p,
+                                     "tflops_per_w": round(r["fp16"] / p, 4) if ok else None})
+                rec["uv"] = recommend_uv(ref, rows)
         s.data["recommendation"] = rec
+        s.data["skipped"] = skipped
         s.data["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
     finally:
+        if quick:
+            warnings.append("quick sweep: every other ramp step with short checks. Its failures are recorded like any other; "
+                            "its picks are not preset evidence, so run 'gpuforge tune' in full before 'gpuforge preset from-tune'")
+        if any("time budget" in x for x in skipped):
+            warnings.append(f"the time budget of {budget_min:g} min ended the sweep early; not run: "
+                            + ", ".join(x.replace(" (time budget)", "") for x in skipped if "time budget" in x))
         for x in s.data["steps"]:
             if x.get("inconclusive"):
                 warnings.append(f"{x['phase']} step core +{x['core']} / memory +{x['mem_nvml']} was inconclusive "
                                 f"({x['inconclusive']}); it is neither a pass nor a recorded failure")
         s.restore()
         s.close()
-    return {"file": str(s.path), "recommendation": rec, "ceilings": s.data.get("ceilings"),
-            "restored": s.data.get("restored", False), "restore_error": s.data.get("restore_error"),
-            "warnings": warnings, "previous_sweep": crash}
+    return {"file": str(s.path), "recommendation": rec, "ceilings": s.data.get("ceilings"), "quick": quick, "skipped": skipped,
+            "steps_run": len(s.data["steps"]), "restored": s.data.get("restored", False),
+            "restore_error": s.data.get("restore_error"), "warnings": warnings, "previous_sweep": crash}
 
 
 def soak(preset: dict, minutes=3.0, deps=None):
@@ -621,7 +672,7 @@ def soak(preset: dict, minutes=3.0, deps=None):
             warnings.append(f"core +{core} is at or within 30 MHz of a value that failed before (+{known['core_fail']})")
         loops = max(1, round(minutes))
         s.wait_idle(1)
-        if preset.get("power_w"):
+        if preset.get("power_w") and s.n.power().get("max_w"):
             s.n.set_power(preset["power_w"])
         r = s.step("soak", core, test_mem, cap, "fp16,bf16,errors", 15, 30, loops=loops)
         result = {"preset": preset["id"], "core": core, "mem_nvml_tested": test_mem, "mem_nvml_preset": mem,

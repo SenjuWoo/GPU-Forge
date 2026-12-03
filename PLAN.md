@@ -1,4 +1,4 @@
-# PLAN - GPU-Forge 0.1.2
+# PLAN - GPU-Forge 0.2.0
 
 Goal: one owner forge for NVIDIA GPU work: RTX 40 tensor unlock on Windows (pinned, reproduced Ada UEFI port),
 measured gaming/AI presets for the RTX 4080 SUPER Zotac Trinity, benchmark + stability evidence, and the
@@ -25,8 +25,58 @@ upstream contribution.
 | T19 | One-step install (`-Full`, `gpuforge setup`) and release archive | complete | T11 | cmd:python tools/build_release.py | fresh install from the archive, see VALIDATION.md |
 | T12 | README presentation, CI, GitHub repo | see VALIDATION.md | T7 | file:README.md | - |
 
+| U1 | Event-log reader: a log that cannot be read must raise, not return `[]` (tune, persist, events) | pending | - | cmd:gpuforge verify | - |
+| U2 | Unlock gate: the receipt must be for the commit and EFI hash pinned now | pending | - | cmd:gpuforge verify | - |
+| U3 | Doctor: unreadable Secure Boot / Fast Startup is `warn`, not "off"; BitLocker transitional states warn | pending | - | cmd:gpuforge verify | - |
+| U4 | Presets measured on another board of the same chip are `proposed` on this one | pending | - | cmd:gpuforge verify | - |
+| U5 | Update keeps failure memory and logon state (state moves with the install); uninstall removes the logon task | pending | - | cmd:python -m unittest tests.test_install | - |
+| U6 | Undervolt phase stops at the first unstable capped step | pending | - | cmd:gpuforge verify | - |
+| U7 | SECURITY.md network list names the PyTorch download; the mutation claim is marked as not reproducible from the repo | pending | U20 | file:SECURITY.md | - |
+| U8 | `--elevate` carries the session's GPUFORGE_* variables into the elevated run | pending | - | cmd:gpuforge verify | - |
+| U9 | Robustness: `unlock build` uses its own interpreter, downloads and subprocesses have timeouts and fixes, NVML temperature falls back to `nvmlDeviceGetTemperatureV`, a card without a power limit can be tuned | pending | - | cmd:gpuforge verify | - |
+| U10 | Installers work from a packaged (MSIX) agent shell instead of refusing | pending | - | cmd:python -m unittest tests.test_install | - |
+| U11 | `bench`, `tune`, `preset validate` take the machine GPU lock when the bundle provides one (lesson) | pending | - | cmd:gpuforge verify | - |
+| U12 | Usage errors: empty `oc set`, unknown `--phases`, bad `--core-steps`; each shows the subcommand's usage; failures are logged; log rotates | pending | - | cmd:gpuforge verify | - |
+| U13 | PyTorch wheel indexes follow what the index serves today (cu126, cu130, cu132) | pending | - | cmd:gpuforge verify | - |
+| U14 | `doctor` and `setup` under 1 s (cached CUDA probe, one PowerShell call, parallel probes) | pending | - | cmd:gpuforge doctor (timed) | - |
+| U15 | `tune --quick` and `--budget MINUTES` (lesson); quick results never become `measured` presets | pending | U6 | cmd:gpuforge verify | - |
+| U16 | `gpuforge verify [--quick]`: data, pins, version mirrors, every documented command against the parser, test suite; ends with `failures[]`. `capabilities` lists nested options | pending | - | cmd:gpuforge verify | - |
+| U17 | Release: built twice, manifest, older archives pruned; CI on 3.10/3.14/3.15 runs `verify`; tag workflow publishes with an attestation; Dependabot for actions | pending | U16 | cmd:python tools/build_release.py | - |
+| U18 | Upstream pin 84c170b -> 35c302f through the gate (installer diff review, rebuild, hash) | pending | U2 | cmd:gpuforge unlock build | - |
+| U19 | Dead code out (unused installer actions, unused `doctor.run(offline)`), FireStorm config read byte-safe | pending | - | cmd:gpuforge verify | - |
+| U20 | Docs, skill, STATE, changelog, version 0.2.0; lessons closed | pending | U1-U19 | cmd:gpuforge verify | - |
+
 ## Decisions
 See DECISIONS.md.
+
+### Upgrade audit, 2026-12-03 (baseline 73cbbd2: 85 tests green in 9.7 s, cold start 120 ms, doctor 5.6 s)
+
+Ranked by cost. Each was checked against the code or a run.
+
+- U1 `tune.py:58`, `persist.py:50`, `cli.py:240`: `Get-WinEvent ... -ErrorAction SilentlyContinue` swallows every
+  error, so `powershell_list` gets `[]`. Run: a query on log `NoSuchLog-xyz` returns `[]`, the same as an empty
+  window. DECISIONS says an unreadable log is never an empty one; only the PowerShell-did-not-finish case was covered.
+- U2 `unlock.py:195`: `core()` accepts any receipt with `reproduced: true`; `setup.py:48` also compares the commit.
+  After a pin move the old receipt would still open `unlock install`.
+- U3 `doctor.py:70-78`: `secure_boot()` / `fast_startup()` return `None` when the key cannot be read and doctor
+  prints "off" with `pass`; BitLocker shell values 4, 5, 6 fall through to `pass`.
+- U4 `presets.py:232`: no preset for the board falls back to the same chip on any board, tier still `measured`.
+- U5 state is `<install folder>/.gpuforge` and the release zip extracts to a versioned folder: an update starts
+  with no failure memory (`known_limits`) and no `persist.json`; `Install.ps1` overwrites `install.json` unread.
+  `Uninstall.ps1` leaves the elevated `GPU-Forge preset` task pointing at a deleted launcher.
+- U6 `tune.py:581`: `continue` after an unstable capped step runs the remaining caps at offsets that just failed.
+- U8 `cli.py:452`: the elevated child gets GPUFORGE_ROOT and GPUFORGE_HOME only; a session GPUFORGE_TORCH_PYTHON,
+  GPUFORGE_ZIG or GPUFORGE_ADA_DIR is lost and `tune --elevate` reports "no torch".
+- U9 `unlock.py:145` bare `python`; `unlock.py:120` `urlretrieve` without timeout; `nvml.py:98` constraints rc
+  ignored, then `tune.py:525` `set_power(0)`; `nvmlDeviceGetTemperature` is on NVML's deprecated list.
+- U10 `Install.ps1 -DryRun` from a desktop-app agent shell: exit 1 (probe write lands in the package cache). The
+  forge standard asks for a WMI-created real folder instead of a refusal.
+- U13 download.pytorch.org today: cu128 stops at torch 2.11; cu126 and cu130 carry 2.14.1; cu132 carries 2.15.0.
+- U14 doctor 5.6 s: 2.9 s CUDA probe (imports torch), five PowerShell starts (1.8 s), all serial. setup 3.2 s.
+- U16 no single gate: `python tests/run_tests.py` only; nothing checks that a command in the docs still parses.
+- U17 release build is reproducible (two builds, same SHA-256, equals the published 0.1.2 asset) but nothing
+  checks that; no manifest; CI never runs the Python installed on the reference machine (3.14); 3.10 is EOL.
+- U18 upstream main is 35c302f (2026-12-02, installer reports a skipped firmware start; no EFI change stated).
 
 ## Assumptions
 - Compute stability approximates game stability only with margins; a game session is the final check.

@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-import traceback
 
 from . import __version__
 from .util import ForgeError, UsageError, log
@@ -17,7 +16,8 @@ from .util import ForgeError, UsageError, log
 
 class Parser(argparse.ArgumentParser):
     def error(self, message):
-        raise UsageError(message, "gpuforge --help")
+        # the fix is the right call for the command that was mistyped, not a pointer to the top-level help
+        raise UsageError(f"{self.prog}: {message}", " ".join(self.format_usage().split()) + f"   (details: {self.prog} --help)")
 
 
 COMMANDS = {}
@@ -39,17 +39,22 @@ def c_version(a, out):
 
 @command("capabilities", "every command in this version (generated from the parser)")
 def c_capabilities(a, out):
+    def opts(sp):
+        return sorted(o for act in sp._actions for o in act.option_strings if o.startswith("--") and o != "--help")
+
+    def args(sp):
+        return [act.dest for act in sp._actions if not act.option_strings and not isinstance(act, argparse._SubParsersAction)]
     p = build_parser()
     cmds = []
     for action in p._subparsers._group_actions:
         for name, sp in action.choices.items():
-            subs = []
+            subs = {}
             for act in sp._actions:
                 if isinstance(act, argparse._SubParsersAction):
-                    subs = sorted(act.choices)
-            cmds.append({"command": name, "help": COMMANDS.get(name, (None, ""))[1], "subcommands": subs,
-                         "options": sorted(o for act in sp._actions for o in act.option_strings if o.startswith("--") and o != "--help")})
-    return {"commands": cmds}
+                    subs = {n: {"arguments": args(x), "options": opts(x)} for n, x in sorted(act.choices.items())}
+            cmds.append({"command": name, "help": COMMANDS.get(name, (None, ""))[1], "subcommands": sorted(subs),
+                         "arguments": args(sp), "options": opts(sp), "sub": subs})
+    return {"commands": cmds, "global_options": ["--pretty", "--elevate"]}
 
 
 @command("doctor", "health: toolchain, GPU, unlock prerequisites, payload")
@@ -67,7 +72,11 @@ def c_doctor(a, out):
 @command("plan", "route a request to commands, docs and facts")
 def c_plan(a, out):
     from . import knowledge
-    return knowledge.plan(" ".join(a.request))
+    r = knowledge.plan(" ".join(a.request))
+    if not r["matched"]:
+        out.gaps.append("no route matched this request, so the status route is shown: name the job "
+                        "(unlock, tune / overclock / undervolt, bench) or see 'gpuforge capabilities'")
+    return r
 
 
 @command("facts", "verified facts with tier and source")
@@ -95,12 +104,15 @@ def c_oc(a, out):
     from . import presets
     from .nvml import Nvml
     from .util import require_admin
+    if a.oc_cmd == "set":   # a usage error is reported before the driver or admin rights are asked for
+        mem = a.mem if a.mem is not None else (a.mem_firestorm * 2 if a.mem_firestorm is not None else None)
+        if a.core is None and mem is None and a.power is None:
+            raise UsageError("oc set: nothing to set", "gpuforge oc set --core 100 --mem 500   (any of --core, --mem | --mem-firestorm, --power)")
     n = Nvml()
     if a.oc_cmd == "status":
         return n.status()
     require_admin(f"oc {a.oc_cmd}")
     if a.oc_cmd == "set":
-        mem = a.mem if a.mem is not None else (a.mem_firestorm * 2 if a.mem_firestorm is not None else None)
         done = n.apply(core=a.core, mem_nvml=mem, power_w=a.power)
         presets.forget_applied()
     elif a.oc_cmd == "lock":
@@ -126,7 +138,9 @@ def c_bench(a, out):
         args.append("--quick")
     if a.only:
         args += ["--only", a.only]
-    r = bench.run(args, label=a.label or "")
+    from . import lock
+    with lock.gpu("gpuforge bench", ttl=1800, enabled=not a.no_lock):
+        r = bench.run(args, label=a.label or "")
     if bench.unstable(r):
         out.errors.append({"message": "instability detected (CUDA error or bit mismatch)", "fix": "lower the core/memory offset"})
     return r
@@ -149,10 +163,19 @@ def _previous(prev, out):
 
 @command("tune", "measured sweep: error-checked memory and core ramps, undervolt caps (elevated)")
 def c_tune(a, out):
-    from . import tune
-    r = tune.run(phases=tuple(a.phases.split(",")), label=a.label, power_w=a.power,
-                 core_steps=[int(x) for x in a.core_steps.split(",")] if a.core_steps else None,
-                 wait_idle_min=a.wait_idle, mem_max=a.mem_max, core_max=a.core_max)
+    from . import lock, tune
+    phases = tuple(x for x in a.phases.split(",") if x)
+    if not phases or set(phases) - {"mem", "core", "uv"}:
+        raise UsageError(f"tune: unknown phase in '{a.phases}'", "gpuforge tune --phases mem,core,uv   (any of mem, core, uv)")
+    try:
+        core_steps = [int(x) for x in a.core_steps.split(",")] if a.core_steps else None
+    except ValueError:
+        raise UsageError(f"tune: --core-steps '{a.core_steps}' is not a list of MHz values", "gpuforge tune --phases core --core-steps 150,180,210")
+    if a.budget is not None and a.budget <= 0:
+        raise UsageError("tune: --budget needs a positive number of minutes", "gpuforge tune --budget 8")
+    with lock.gpu("gpuforge tune", ttl=3 * 3600, enabled=not a.no_lock):
+        r = tune.run(phases=phases, label=a.label, power_w=a.power, core_steps=core_steps, wait_idle_min=a.wait_idle,
+                     mem_max=a.mem_max, core_max=a.core_max, quick=a.quick, budget_min=a.budget)
     out.warnings.extend(r.get("warnings") or [])
     _previous(r.get("previous_sweep"), out)
     if r.get("restore_error"):
@@ -174,14 +197,15 @@ def c_preset(a, out):
             out.warnings.append(str(e))
         return {"presets": presets.match(ident) if not a.all else presets.all_presets()}
     if a.preset_cmd == "show":
-        return presets.get(a.name)
+        return presets.get(a.name, presets.identity_or_none())
     if a.preset_cmd == "apply":
         return presets.apply(a.name, dry=a.dry_run)
     if a.preset_cmd == "validate":
-        from . import tune
+        from . import lock, tune
         from .nvml import Nvml
         ident = Nvml().identity()
-        r = tune.soak(presets.get(a.name, ident), minutes=a.minutes)
+        with lock.gpu(f"gpuforge preset validate {a.name}", ttl=int(a.minutes * 60) + 1800, enabled=not a.no_lock):
+            r = tune.soak(presets.get(a.name, ident), minutes=a.minutes)
         out.warnings.extend(r.get("warnings") or [])
         _previous(r.get("previous_sweep"), out)
         if r.get("restore_error"):
@@ -236,17 +260,24 @@ def c_persist(a, out):
 
 @command("events", "recent driver resets, bugchecks, unclean shutdowns and WHEA errors (stability evidence)")
 def c_events(a, out):
-    from .util import powershell_list
-    q = ("Get-WinEvent -FilterHashtable @{LogName='System'; StartTime=(Get-Date).AddHours(-%d)} -ErrorAction SilentlyContinue | "
-         "Where-Object { $_.ProviderName -match 'nvlddmkm|WHEA' -or ($_.ProviderName -eq 'Display' -and $_.Id -eq 4101) "
-         "-or ($_.ProviderName -eq 'Microsoft-Windows-Kernel-Power' -and $_.Id -eq 41) -or ($_.ProviderName -eq 'EventLog' -and $_.Id -eq 6008) "
-         "-or ($_.ProviderName -eq 'Microsoft-Windows-WER-SystemErrorReporting' -and $_.Id -eq 1001) "
-         "-or ($_.ProviderName -eq 'Application Popup' -and $_.Message -match 'nvlddmkm') } | "
-         "Select-Object -First 50 TimeCreated,ProviderName,Id,LevelDisplayName,@{n='Message';e={$_.Message.Substring(0,[Math]::Min(200,$_.Message.Length))}}") % a.hours
-    ev = powershell_list(q, timeout=120)
+    from .util import win_events
+    if a.hours <= 0:
+        raise UsageError("events: --hours needs a positive number", "gpuforge events --hours 24")
+    ev = win_events("LogName='System'; StartTime=(Get-Date).AddHours(-%d)" % a.hours,
+                    "Where-Object { $_.ProviderName -match 'nvlddmkm|WHEA' -or ($_.ProviderName -eq 'Display' -and $_.Id -eq 4101) "
+                    "-or ($_.ProviderName -eq 'Microsoft-Windows-Kernel-Power' -and $_.Id -eq 41) -or ($_.ProviderName -eq 'EventLog' -and $_.Id -eq 6008) "
+                    "-or ($_.ProviderName -eq 'Microsoft-Windows-WER-SystemErrorReporting' -and $_.Id -eq 1001) "
+                    "-or ($_.ProviderName -eq 'Application Popup' -and $_.Message -match 'nvlddmkm') } | "
+                    "Select-Object -First %d @{n='TimeCreated';e={$_.TimeCreated.ToString('s')}},ProviderName,Id,LevelDisplayName,"
+                    # nvlddmkm events carry no message text Windows can render: their detail is in the event's properties
+                    "@{n='Message';e={$m = if ($_.Message) { $_.Message } else { ($_.Properties | Where-Object { $_.Value -is [string] -and $_.Value.Trim() } | "
+                    "ForEach-Object { $_.Value }) -join ' ' }; $m = \"$m\" -replace '\\s+',' '; $m.Substring(0,[Math]::Min(200,$m.Length))}}"
+                    % (a.limit + 1), timeout=120)
+    more = len(ev) > a.limit
+    ev = ev[: a.limit]
     if ev:
-        out.warnings.append(f"{len(ev)} driver reset / crash / WHEA events in the last {a.hours} h")
-    return {"hours": a.hours, "events": ev}
+        out.warnings.append(f"{len(ev)}{'+' if more else ''} driver reset / crash / WHEA events in the last {a.hours} h (newest first)")
+    return {"hours": a.hours, "events": ev, "truncated": more}
 
 
 @command("unlock", "tensor unlock via the pinned Ada UEFI port: setup, build, check, install, trial, status")
@@ -278,6 +309,11 @@ def c_unlock(a, out):
         out.warnings.append(f"{c.get('name')}: {c.get('detail')}")
     if r["exit"] and not out.errors:
         out.errors.append({"message": f"installer '{cmd}' exited {r['exit']}", "fix": "read %ProgramData%\\GPU-Unlock\\installer.log"})
+    if cmd == "status" and (r.get("result") or {}).get("firmwareSkipped"):
+        st = r["result"]
+        out.warnings.append(f"at the last start the firmware started '{st.get('skippedTo')}' instead of the boot program, so the card "
+                            f"is not unlocked: in the BIOS boot settings put '{st.get('entryName')}' first (this board ignores "
+                            "the boot order set from Windows)")
     if cmd in ("install", "trial", "enable"):
         out.gaps.append("the unlock only takes effect after a reboot; run 'gpuforge unlock status' and 'gpuforge bench' after it")
     return r
@@ -306,6 +342,17 @@ def c_setup(a, out):
     return {"done": done, **st}
 
 
+@command("verify", "every offline check of the forge itself; ends with failures[] (check, file, cause)")
+def c_verify(a, out):
+    from . import verify
+    r = verify.run(quick=a.quick)
+    for f in r["failures"]:
+        out.errors.append({"message": f"{f['check']}: {f['file']}: {f['cause']}", "fix": "fix the named file, then run 'gpuforge verify' again"})
+    out.gaps.extend(f"not run: {s}" for s in r["skipped"])
+    out.gaps.append("offline checks only: hardware is 'gpuforge doctor' and 'gpuforge bench --quick'")
+    return r
+
+
 @command("results", "list saved bench/tune results")
 def c_results(a, out):
     from .util import sub
@@ -321,6 +368,8 @@ def build_parser():
     s = p.add_subparsers(dest="cmd", required=True, parser_class=Parser)
     for name in ("version", "capabilities", "doctor"):
         s.add_parser(name, help=COMMANDS[name][1])
+    sp = s.add_parser("verify", help=COMMANDS["verify"][1])
+    sp.add_argument("--quick", action="store_true", help="data, pins, versions and documented commands only (no test suite)")
     sp = s.add_parser("plan", help=COMMANDS["plan"][1])
     sp.add_argument("request", nargs="+")
     sp = s.add_parser("facts", help=COMMANDS["facts"][1])
@@ -334,8 +383,9 @@ def build_parser():
     o.add_parser("status")
     x = o.add_parser("set")
     x.add_argument("--core", type=int, help="core offset MHz")
-    x.add_argument("--mem", type=int, help="memory offset in NVML/Afterburner units")
-    x.add_argument("--mem-firestorm", type=int, help="memory offset in FireStorm units (= NVML/2)")
+    mem = x.add_mutually_exclusive_group()
+    mem.add_argument("--mem", type=int, help="memory offset in NVML/Afterburner units")
+    mem.add_argument("--mem-firestorm", type=int, help="memory offset in FireStorm units (= NVML/2)")
     x.add_argument("--power", type=float, help="power limit W")
     x = o.add_parser("lock")
     x.add_argument("--max", type=int, required=True)
@@ -346,6 +396,7 @@ def build_parser():
     sp.add_argument("--quick", action="store_true")
     sp.add_argument("--only", help="fp16,bf16,tf32,fp32,membw,errors")
     sp.add_argument("--label")
+    sp.add_argument("--no-lock", action="store_true", help="run even if another run holds the machine's GPU lock")
 
     sp = s.add_parser("tune", help=COMMANDS["tune"][1])
     sp.add_argument("--phases", default="mem,core,uv")
@@ -355,6 +406,10 @@ def build_parser():
     sp.add_argument("--core-max", type=int, help="core ramp ceiling in MHz (default 300, and 30 below any recorded failure)")
     sp.add_argument("--wait-idle", type=float, default=1, help="minutes to wait for the GPU to be idle before starting (default 1)")
     sp.add_argument("--core-steps", help="comma list of core offsets to try, e.g. 150,180,210,240")
+    sp.add_argument("--quick", action="store_true", help="every other ramp step with short checks (~5 min): for iterating; "
+                                                         "failures are recorded, picks are not preset evidence")
+    sp.add_argument("--budget", type=float, metavar="MINUTES", help="stop starting new steps after this many minutes and say what was not run")
+    sp.add_argument("--no-lock", action="store_true", help="run even if another run holds the machine's GPU lock")
 
     sp = s.add_parser("preset", help=COMMANDS["preset"][1])
     o = sp.add_subparsers(dest="preset_cmd", required=True, parser_class=Parser)
@@ -368,6 +423,7 @@ def build_parser():
     x = o.add_parser("validate")
     x.add_argument("name")
     x.add_argument("--minutes", type=float, default=3, help="soak length (default 3)")
+    x.add_argument("--no-lock", action="store_true", help="run even if another run holds the machine's GPU lock")
     x = o.add_parser("from-tune")
     x.add_argument("--publish", action="store_true", help="write into src/gpuforge/presets (maintainer) instead of .gpuforge/presets")
     x = o.add_parser("firestorm")
@@ -384,12 +440,13 @@ def build_parser():
 
     sp = s.add_parser("events", help=COMMANDS["events"][1])
     sp.add_argument("--hours", type=int, default=24)
+    sp.add_argument("--limit", type=int, default=50, help="newest events to return (default 50)")
 
     sp = s.add_parser("unlock", help=COMMANDS["unlock"][1])
     o = sp.add_subparsers(dest="unlock_cmd", required=True, parser_class=Parser)
     for name in ("setup", "fetch", "build", "status", "logs", "candidates"):
         o.add_parser(name)
-    x = o.add_parser("check")
+    o.add_parser("check")
     x = o.add_parser("install")
     x.add_argument("--mode", choices=["usb", "partition"], default="usb")
     x.add_argument("--drive", help="USB drive letter, e.g. E:")
@@ -435,24 +492,36 @@ def _relay_code(text: str, child_rc: int) -> int:
     return 0 if ok else (child_rc or 1)
 
 
+def _elevated_script(argv, pretty, tmp, environ) -> str:
+    """The PowerShell the elevated process runs. It gets this session's GPUFORGE_* settings and lock
+    folder spelled out: an elevated process is not guaranteed the caller's environment, and a
+    GPUFORGE_TORCH_PYTHON that only this terminal has must not turn into 'no torch' after the prompt."""
+    import base64
+    import re
+    from .util import forge_root
+    q = _psq
+    src = forge_root() / "src"
+    env = {k: v for k, v in environ.items()
+           if (k.upper().startswith("GPUFORGE_") or k.upper() == "UABS_LOCK_DIR") and v and re.fullmatch(r"\w+", k)}
+    env["GPUFORGE_ROOT"] = str(forge_root())
+    env["PYTHONPATH"] = str(src) if src.exists() else ""
+    # The arguments travel as base64 JSON: no shell quoting rule can drop or change one, and unlike a
+    # file they cannot be swapped between the UAC prompt and the elevated start.
+    packed = base64.b64encode(json.dumps([str(x) for x in argv]).encode("utf-8")).decode()
+    return ("Remove-Item Env:GPUFORGE_HOME -ErrorAction SilentlyContinue; "
+            + "".join(f"$env:{k}={q(v)}; " for k, v in sorted(env.items()))
+            + f"& {q(sys.executable)} -m gpuforge --argv-b64 {packed} --out-file {q(tmp)}" + (" --pretty" if pretty else ""))
+
+
 def _elevated(argv, pretty):
     """Run the same command in an elevated process (one UAC prompt) and relay its JSON document."""
     import base64
     import os
     import subprocess
     import tempfile
-    from .util import forge_root
     fd, tmp = tempfile.mkstemp(prefix="gpuforge-", suffix=".json")
     os.close(fd)
-    q = _psq
-    src = forge_root() / "src"
-    # The arguments travel as base64 JSON: no shell quoting rule can drop or change one, and unlike a
-    # file they cannot be swapped between the UAC prompt and the elevated start.
-    packed = base64.b64encode(json.dumps([str(x) for x in argv]).encode("utf-8")).decode()
-    ps = (f"$env:GPUFORGE_ROOT={q(forge_root())}; $env:GPUFORGE_HOME={q(os.environ.get('GPUFORGE_HOME', ''))}; "
-          f"if (-not $env:GPUFORGE_HOME) {{ Remove-Item Env:GPUFORGE_HOME }}; "
-          f"$env:PYTHONPATH={q(src) if src.exists() else q('')}; "
-          f"& {q(sys.executable)} -m gpuforge --argv-b64 {packed} --out-file {q(tmp)}" + (" --pretty" if pretty else ""))
+    ps = _elevated_script(argv, pretty, tmp, os.environ)
     enc = base64.b64encode(ps.encode("utf-16-le")).decode()
     outer = ("try { $p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList "
              f"'-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','{enc}'; exit $p.ExitCode }} catch {{ exit 1223 }}")
@@ -510,8 +579,11 @@ def main(argv=None):
         return e.code if isinstance(e.code, int) else 0
     except Exception as e:  # last resort: still one JSON object
         out.errors.append({"message": f"{type(e).__name__}: {e}", "fix": "report this with the log in .gpuforge/logs",
-                           "trace": traceback.format_exc()[-1500:]})
+                           "trace": __import__("traceback").format_exc()[-1500:]})
         code = 1
+    if code in (1, 3):  # what failed and how it was called, for whoever reads the log next (usage errors are not news)
+        log("cli.failed", argv=argv, code=code, errors=[e.get("message") for e in out.errors][:5],
+            trace=next((e["trace"] for e in out.errors if e.get("trace")), None))
     doc = {"ok": code == 0, "command": name, "version": __version__, "data": data,
            "errors": out.errors, "warnings": out.warnings, "gaps": out.gaps}
     text = json.dumps(doc, indent=1 if pretty else None, default=str) + "\n"

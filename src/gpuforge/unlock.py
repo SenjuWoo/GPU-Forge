@@ -12,7 +12,7 @@ import json
 import os
 import shutil
 import subprocess
-import urllib.request
+import sys
 import zipfile
 from pathlib import Path
 
@@ -35,9 +35,9 @@ FIXES = {
     "Existing installation": "gpuforge unlock status; uninstall first with 'gpuforge unlock uninstall --confirm'",
 }
 
-ACTIONS_READ ={"status", "logs", "version", "candidates"}
+ACTIONS_READ = {"status", "logs", "candidates"}
 ACTIONS_CHECK = {"check"}
-ACTIONS_WRITE = {"install", "trial", "enable", "disable", "reenroll", "uninstall", "update", "download", "assets"}
+ACTIONS_WRITE = {"install", "trial", "enable", "disable", "reenroll", "uninstall"}
 
 
 def lock():
@@ -58,7 +58,12 @@ def upstream_dir() -> Path:
 
 
 def _git(*args, cwd=None):
-    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    try:
+        r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=900)
+    except FileNotFoundError as e:
+        raise ForgeError("git was not found", "install Git for Windows and open a new terminal", 3) from e
+    except subprocess.TimeoutExpired as e:
+        raise ForgeError(f"git {args[0]} did not finish in 15 minutes", "check the network and run the command again") from e
     if r.returncode:
         raise ForgeError(f"git {' '.join(args)} failed: {r.stderr.strip()[:300]}", "check network access and that git is on PATH")
     return r.stdout.strip()
@@ -103,7 +108,10 @@ def find_zig() -> Path | None:
         cands.append(Path(w))
     for c in cands:
         if c.exists():
-            r = subprocess.run([str(c), "version"], capture_output=True, text=True)
+            try:
+                r = subprocess.run([str(c), "version"], capture_output=True, text=True, timeout=30)
+            except (OSError, subprocess.TimeoutExpired):
+                continue
             if r.stdout.strip() == z["version"]:
                 return c
     return None
@@ -117,7 +125,16 @@ def setup_zig():
     z = lock()["zig"]
     tools = sub("tools")
     part = tools / "zig.zip.part"
-    urllib.request.urlretrieve(z["url"], part)
+    import urllib.error
+    import urllib.request
+    try:  # a stalled connection ends after 60 s without data instead of hanging the command
+        with urllib.request.urlopen(z["url"], timeout=60) as r, open(part, "wb") as f:
+            shutil.copyfileobj(r, f, 1 << 20)
+    except (urllib.error.URLError, OSError) as e:
+        part.unlink(missing_ok=True)
+        raise ForgeError(f"the Zig download failed ({e})",
+                         f"check the network and run 'gpuforge unlock setup' again, or put Zig {z['version']} on PATH "
+                         "(or name its zig.exe in GPUFORGE_ZIG)", 3) from e
     got = sha256(part)
     if got != z["sha256"]:
         part.unlink(missing_ok=True)
@@ -142,10 +159,15 @@ def build():
     shutil.rmtree(efisrc, ignore_errors=True)
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(src / "efi", efisrc)
-    r = subprocess.run(["python", "-I", str(efisrc / "windows" / "build.py"), "generic", "--zig", str(zig), "--output", str(out)],
-                       cwd=efisrc, capture_output=True, text=True)
+    # this interpreter, not whatever 'python' is on PATH (there may be none, or an older one)
+    try:
+        r = subprocess.run([sys.executable, "-I", str(efisrc / "windows" / "build.py"), "generic", "--zig", str(zig), "--output", str(out)],
+                           cwd=efisrc, capture_output=True, text=True, timeout=1800)
+    except subprocess.TimeoutExpired as e:
+        raise ForgeError("the EFI build did not finish in 30 minutes", "run 'gpuforge unlock build' again") from e
     if r.returncode:
-        raise ForgeError(f"EFI build failed: {(r.stderr or r.stdout).strip()[-400:]}")
+        raise ForgeError(f"EFI build failed: {(r.stderr or r.stdout).strip()[-400:]}",
+                         "run 'gpuforge unlock setup' (pinned Zig and source), then 'gpuforge unlock build' again")
     efi = out / "EFI" / "BOOT" / "BOOTX64.EFI"
     got, size = sha256(efi), efi.stat().st_size
     pin = lock()["ada-windows"]
@@ -158,6 +180,21 @@ def build():
     if not receipt["reproduced"]:
         raise ForgeError("rebuilt EFI does not match the shipped/pinned hash; do not install", "report the mismatch; never install an unverified pre-boot binary")
     return receipt
+
+
+def receipt_state():
+    """(ok, why): ok only when the build receipt is for the commit and EFI hash pinned NOW. A receipt
+    from before a pin move proves nothing about the binary the installer would use today."""
+    try:
+        r = load_json(sub("build") / "receipt.json")
+        pin = lock()["ada-windows"]
+    except (OSError, ValueError, KeyError):
+        return False, "no build receipt"
+    if not isinstance(r, dict) or not r.get("reproduced"):
+        return False, "the last build did not reproduce the pinned EFI"
+    if r.get("commit") != pin["commit"] or r.get("built_sha256") != pin["efi_sha256"]:
+        return False, f"the build receipt is for commit {str(r.get('commit'))[:12]}, the pin is {pin['commit'][:12]}"
+    return True, "reproduced"
 
 
 def parse_json_tail(text: str):
@@ -182,7 +219,7 @@ def parse_json_tail(text: str):
 def core(action: str, extra: list[str] | None = None, confirm=False):
     """Run the port's installer action with -Json and return its parsed output."""
     if action not in ACTIONS_READ | ACTIONS_CHECK | ACTIONS_WRITE:
-        raise ForgeError(f"unknown unlock action {action}")
+        raise ForgeError(f"unknown unlock action {action}", "gpuforge unlock --help", 2)
     extra = extra or []
     dry = "-DryRun" in extra
     if action in ACTIONS_WRITE and not dry and not confirm:
@@ -190,16 +227,20 @@ def core(action: str, extra: list[str] | None = None, confirm=False):
     if (action in ACTIONS_WRITE or action in ACTIONS_CHECK) and not is_admin():
         raise ForgeError(f"'unlock {action}' needs an elevated terminal (the installer reads BitLocker and boot entries)",
                          "open PowerShell as administrator and run the same gpuforge command", 3)
-    receipt = sub("build") / "receipt.json"
     if action in ACTIONS_WRITE and not dry:
-        if not receipt.exists() or not load_json(receipt).get("reproduced"):
-            raise ForgeError("no reproduced-build receipt for the pinned EFI", "run 'gpuforge unlock build' first", 3)
+        ok, why = receipt_state()
+        if not ok:
+            raise ForgeError(f"no reproduced-build receipt for the pinned EFI ({why})", "run 'gpuforge unlock build' first", 3)
     d = Path(fetch()["dir"])
     ps = d / "installer" / "core.ps1"
     args = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ps), action, "-Json", "-NoPause", "-Lang", "en", *extra]
     if action in ACTIONS_WRITE and not dry:
         args.append("-Yes")
-    r = subprocess.run(args, cwd=d / "installer", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600)
+    try:
+        r = subprocess.run(args, cwd=d / "installer", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600)
+    except subprocess.TimeoutExpired as e:
+        raise ForgeError(f"installer '{action}' did not finish in an hour",
+                         "read the installer log at %ProgramData%\\GPU-Unlock\\installer.log, then run 'gpuforge unlock status'") from e
     log("unlock.core", action=action, extra=extra, rc=r.returncode)
     out = r.stdout.strip()
     parsed = parse_json_tail(out)

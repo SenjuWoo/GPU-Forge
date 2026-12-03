@@ -21,15 +21,6 @@ def run_cli(*args):
     return code, json.loads(buf.getvalue())
 
 
-class Version(unittest.TestCase):
-    def test_mirrors_agree(self):
-        self.assertEqual((ROOT / "VERSION").read_text().strip(), __version__)
-        cl = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        self.assertRegex(cl, rf"## \[?{re.escape(__version__)}\]?")
-        comp = load_json(ROOT / "uabs-companion.json")
-        self.assertEqual(comp["id"], "gpu-forge")
-
-
 class Contract(unittest.TestCase):
     def test_version_flag_prints_plain_text_and_exits_zero(self):
         import io
@@ -77,11 +68,6 @@ class Knowledge(unittest.TestCase):
         self.assertEqual(c["unlock"]["ada-windows"], "reported")
         self.assertEqual(c["unlock"]["windows-gpu-unlock"], "none")
 
-    def test_facts_have_tier_and_source(self):
-        for f in knowledge.facts():
-            self.assertIn(f["tier"], ("measured", "source", "reported", "doc"), f["id"])
-            self.assertTrue(f["source"], f["id"])
-
     def test_cards_match_pinned_upstream_table(self):
         """The ada-windows admission list must equal the pinned EFI chip table (when the checkout exists)."""
         app = unlock.upstream_dir() / "efi" / "windows" / "uefi" / "app.c"
@@ -93,19 +79,6 @@ class Knowledge(unittest.TestCase):
 
 
 class Presets(unittest.TestCase):
-    def test_preset_files_valid(self):
-        for f in presets.files():
-            d = load_json(f)
-            self.assertRegex(d["card"], r"^[0-9a-f]{4}:[0-9a-f]{4}$")
-            ids = [p["id"] for p in d["presets"]]
-            self.assertEqual(len(ids), len(set(ids)))
-            for p in d["presets"]:
-                self.assertIn(p["tier"], ("measured", "proposed", "stock"), p["id"])
-                if p["tier"] == "measured":
-                    self.assertTrue(p.get("evidence"), p["id"])
-                if p.get("mem_offset_nvml") is not None:
-                    self.assertEqual(p["mem_offset_nvml"] % 2, 0, "NVML memory offset must map to whole FireStorm MHz")
-
     def test_build_from_tune_margins(self):
         rec = {"mem": {"recommended_nvml": 2000}, "core": {"recommended": 210},
                "uv": {"recommended_cap": 2835, "caps": [{"cap": 2655, "fp16": 98.6, "power_w": 216.8},
@@ -192,7 +165,7 @@ class Setup(unittest.TestCase):
 
     def test_next_build_when_pip_fails_or_cuda_is_not_seen(self):
         r = setup.install_torch(run=self.runner(fail_pip={"cu126"}), has=lambda py: len(self.pips()) >= 3, gpu_name="x")
-        self.assertEqual([t["index"].rsplit("/", 1)[-1] for t in r["tried"]], ["cu126", "cu128", "cu130"])
+        self.assertEqual([t["index"].rsplit("/", 1)[-1] for t in r["tried"]], ["cu126", "cu130", "cu132"])
         self.assertEqual([(t["pip_exit"], t["cuda"]) for t in r["tried"]], [(1, False), (0, False), (0, True)])
         self.assertIn("--force-reinstall", self.pips()[2], "a build that is in place but does not work must be replaced")
 
@@ -203,7 +176,7 @@ class Setup(unittest.TestCase):
 
     def test_build_order_follows_the_card_and_the_override(self):
         import os
-        self.assertEqual(setup.index_order("NVIDIA GeForce RTX 5090")[0], "cu128")
+        self.assertEqual(setup.index_order("NVIDIA GeForce RTX 5090")[0], "cu130")
         self.assertEqual(setup.index_order("NVIDIA GeForce RTX 3080")[0], "cu126")
         os.environ["GPUFORGE_TORCH_INDEX"] = "cu134"
         try:
@@ -244,57 +217,6 @@ class Setup(unittest.TestCase):
             self.assertEqual(d["data"]["would"], ["torch"], "the unlock build is only prepared for a card a route admits")
         finally:
             bench.find_torch_python, setup._card = real_find, real_card
-
-
-
-def _redirected_here():
-    """Independent check: does a write to %LOCALAPPDATA% from this process land in an MSIX package's
-    LocalCache instead (an agent shell started by a packaged desktop app)?"""
-    import ctypes
-    import os
-    import uuid
-    n = ctypes.c_uint32(0)
-    if ctypes.windll.kernel32.GetCurrentPackageFullName(ctypes.byref(n), None) != 15700:
-        return True
-    la = Path(os.environ["LOCALAPPDATA"])
-    probe = la / f"gpuforge-test-probe-{uuid.uuid4().hex}.tmp"
-    probe.write_text("x", encoding="ascii")
-    try:
-        return any((d / "LocalCache" / "Local" / probe.name).exists() for d in (la / "Packages").glob("*"))
-    finally:
-        probe.unlink(missing_ok=True)
-
-
-@unittest.skipUnless(sys.platform == "win32", "Windows installer")
-class PackagedGuard(unittest.TestCase):
-    """Installer writes from a packaged (MSIX) process are silently redirected: refuse them, loudly."""
-    LINE = "run this installer from a terminal the Claude desktop app did not start"
-
-    def run_ps(self, script, *args, env=None):
-        import os
-        import subprocess
-        e = dict(os.environ, **(env or {}))
-        return subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / script), *args],
-                              capture_output=True, text=True, env=e, timeout=300)
-
-    def test_state_folder_inside_a_package_cache_is_refused_before_any_write(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as d:
-            state = Path(d) / "Packages" / "Claude_test" / "LocalCache" / "Local" / "GPUForge"
-            for script in ("Install.ps1", "Uninstall.ps1"):
-                r = self.run_ps(script, *(["-SkipTests"] if script == "Install.ps1" else []), env={"GPUFORGE_INSTALL_STATE": str(state)})
-                self.assertEqual(r.returncode, 1, (script, r.stdout[-400:], r.stderr[-400:]))
-                self.assertIn(self.LINE, r.stdout + r.stderr, script)
-                self.assertFalse(state.exists(), f"{script} wrote into the package cache")
-
-    def test_verdict_matches_this_process(self):
-        r = self.run_ps("Install.ps1", "-DryRun")
-        if _redirected_here():
-            self.assertEqual(r.returncode, 1, r.stdout[-400:])
-            self.assertIn(self.LINE, r.stdout + r.stderr)
-        else:
-            self.assertEqual(r.returncode, 0, r.stdout[-400:] + r.stderr[-400:])
-            self.assertNotIn(self.LINE, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

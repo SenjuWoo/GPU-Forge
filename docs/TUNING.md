@@ -59,6 +59,18 @@ Every rule here exists because breaking it crashed or misled a real sweep.
   `gpuforge doctor` shows it too. If only the tuner process was stopped and Windows stayed up, the step is
   recorded as inconclusive instead.
 
+- **One load at a time.** `bench`, `tune` and `preset validate` hold a machine-wide GPU lock for the run. A second
+  run exits 3 and names the holder instead of loading the card: two loads give both wrong numbers, and an
+  overlap is how a sweep gets blamed for another program's crash. A lock whose process is gone is taken over;
+  `--no-lock` runs anyway.
+
+## Quick runs and a time budget
+
+`gpuforge tune --quick` tests every other ramp step (the top of the ramp always) with short checks, and
+`--budget MINUTES` stops starting new steps once the time is used; the result lists what was `skipped`. Both
+are for iterating on a setup. A failure found this way is recorded and respected like any other; a pass is not
+evidence, so `preset from-tune` ignores quick sweeps. Run the full `gpuforge tune` before trusting a preset.
+
 ## Margins built into the recommendation
 
 | Value | Rule | Why |

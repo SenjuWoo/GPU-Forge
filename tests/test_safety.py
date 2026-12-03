@@ -275,6 +275,39 @@ class LoadGating(Home):
         self.assertEqual(len(r["warnings"]), 2, "soaking a value at a recorded failure is said out loud")
 
 
+class QuickAndBudget(Home):
+    def test_quick_runs_a_thinned_ramp_and_marks_the_file(self):
+        full, quick = [], []
+        tune.run(phases=("mem",), deps=make_deps(full), wait_idle_min=0.1)
+        r = tune.run(phases=("mem",), quick=True, deps=make_deps(quick), wait_idle_min=0.1)
+        self.assertLess(len(tested(quick)), len(tested(full)))
+        self.assertTrue(r["quick"] and r["skipped"] and load_json(r["file"])["quick"])
+        self.assertEqual(tested(quick)[-1][2], tested(full)[-1][2], "the top of the ramp is always tested")
+        self.assertTrue(any("quick" in w for w in r["warnings"]))
+
+    def test_a_spent_budget_runs_nothing_and_says_what_it_skipped(self):
+        ev = []
+        r = tune.run(budget_min=0, deps=make_deps(ev), wait_idle_min=0.1)
+        self.assertEqual(tested(ev), [])
+        self.assertTrue(r["restored"] and r["skipped"])
+        self.assertEqual(ev[-1][:3], ("apply", 165, 500))
+        self.assertTrue(any("time budget" in w for w in r["warnings"]))
+
+    def test_undervolt_stops_at_the_first_cap_that_fails(self):
+        ev = []
+        deps = make_deps(ev)
+        n, inner = deps["nvml"], deps["runner"]
+
+        def runner(*a, **kw):
+            res = inner(*a, **kw)
+            capped = tested(ev)[-1][3] is not None
+            return {**res, "errors": {"gemm_mismatch": 3 if capped else 0, "mem_mismatch": 0}}
+        r = tune.run(phases=("uv",), deps={**deps, "runner": runner}, wait_idle_min=0.1)
+        self.assertEqual(len([e for e in tested(ev) if e[3] is not None]), 1, "the failing offsets are not loaded at the next cap")
+        self.assertIsNone(r["recommendation"]["uv"]["recommended_cap"])
+        self.assertTrue(n.lock is None)
+
+
 class LoweringFailure(Home):
     def test_each_value_is_lowered_on_its_own_and_the_journal_stays(self):
         ev = []
