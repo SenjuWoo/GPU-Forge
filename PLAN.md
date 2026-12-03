@@ -25,26 +25,28 @@ upstream contribution.
 | T19 | One-step install (`-Full`, `gpuforge setup`) and release archive | complete | T11 | cmd:python tools/build_release.py | fresh install from the archive, see VALIDATION.md |
 | T12 | README presentation, CI, GitHub repo | see VALIDATION.md | T7 | file:README.md | - |
 
-| U1 | Event-log reader: a log that cannot be read must raise, not return `[]` (tune, persist, events) | pending | - | cmd:gpuforge verify | - |
-| U2 | Unlock gate: the receipt must be for the commit and EFI hash pinned now | pending | - | cmd:gpuforge verify | - |
-| U3 | Doctor: unreadable Secure Boot / Fast Startup is `warn`, not "off"; BitLocker transitional states warn | pending | - | cmd:gpuforge verify | - |
-| U4 | Presets measured on another board of the same chip are `proposed` on this one | pending | - | cmd:gpuforge verify | - |
-| U5 | Update keeps failure memory and logon state (state moves with the install); uninstall removes the logon task | pending | - | cmd:python -m unittest tests.test_install | - |
-| U6 | Undervolt phase stops at the first unstable capped step | pending | - | cmd:gpuforge verify | - |
-| U7 | SECURITY.md network list names the PyTorch download; the mutation claim is marked as not reproducible from the repo | pending | U20 | file:SECURITY.md | - |
-| U8 | `--elevate` carries the session's GPUFORGE_* variables into the elevated run | pending | - | cmd:gpuforge verify | - |
-| U9 | Robustness: `unlock build` uses its own interpreter, downloads and subprocesses have timeouts and fixes, NVML temperature falls back to `nvmlDeviceGetTemperatureV`, a card without a power limit can be tuned | pending | - | cmd:gpuforge verify | - |
-| U10 | Installers work from a packaged (MSIX) agent shell instead of refusing | pending | - | cmd:python -m unittest tests.test_install | - |
-| U11 | `bench`, `tune`, `preset validate` take the machine GPU lock when the bundle provides one (lesson) | pending | - | cmd:gpuforge verify | - |
-| U12 | Usage errors: empty `oc set`, unknown `--phases`, bad `--core-steps`; each shows the subcommand's usage; failures are logged; log rotates | pending | - | cmd:gpuforge verify | - |
-| U13 | PyTorch wheel indexes follow what the index serves today (cu126, cu130, cu132) | pending | - | cmd:gpuforge verify | - |
-| U14 | `doctor` and `setup` under 1 s (cached CUDA probe, one PowerShell call, parallel probes) | pending | - | cmd:gpuforge doctor (timed) | - |
-| U15 | `tune --quick` and `--budget MINUTES` (lesson); quick results never become `measured` presets | pending | U6 | cmd:gpuforge verify | - |
-| U16 | `gpuforge verify [--quick]`: data, pins, version mirrors, every documented command against the parser, test suite; ends with `failures[]`. `capabilities` lists nested options | pending | - | cmd:gpuforge verify | - |
-| U17 | Release: built twice, manifest, older archives pruned; CI on 3.10/3.14/3.15 runs `verify`; tag workflow publishes with an attestation; Dependabot for actions | pending | U16 | cmd:python tools/build_release.py | - |
-| U18 | Upstream pin 84c170b -> 35c302f through the gate (installer diff review, rebuild, hash) | pending | U2 | cmd:gpuforge unlock build | - |
-| U19 | Dead code out (unused installer actions, unused `doctor.run(offline)`), FireStorm config read byte-safe | pending | - | cmd:gpuforge verify | - |
-| U20 | Docs, skill, STATE, changelog, version 0.2.0; lessons closed | pending | U1-U19 | cmd:gpuforge verify | - |
+| U1 | Event-log reader: a log that cannot be read must raise, not return `[]` (tune, persist, events) | complete | - | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
+| U2 | Unlock gate: the receipt must be for the commit and EFI hash pinned now | complete | - | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
+| U3 | Doctor: unreadable Secure Boot / Fast Startup is `warn`, not "off"; BitLocker transitional states warn | complete | - | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
+| U4 | Presets measured on another board of the same chip are `proposed` on this one | complete | - | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
+| U5 | Update keeps failure memory and logon state (state moves with the install); uninstall removes the logon task | complete | - | cmd:python -m unittest tests.test_install | cmd:python -m unittest tests.test_install @ 6dff9b0 exit=0 |
+| U6 | Undervolt phase stops at the first unstable capped step | complete | - | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
+| U7 | SECURITY.md network list names the PyTorch download; the mutation claim is marked as not reproducible from the repo | complete | U20 | file:SECURITY.md | file:SECURITY.md, file:VALIDATION.md @ 6dff9b0 |
+| U8 | `--elevate` carries the session's GPUFORGE_* variables into the elevated run | complete | - | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
+| U9 | Robustness: `unlock build` uses its own interpreter, downloads and subprocesses have timeouts and fixes, NVML temperature falls back to `nvmlDeviceGetTemperatureV`, a card without a power limit can be tuned | complete | - | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
+| U10 | Installers work from a packaged (MSIX) agent shell instead of refusing | complete | - | cmd:python -m unittest tests.test_install | cmd:python -m unittest tests.test_install @ 6dff9b0 exit=0 |
+| U11 | `bench`, `tune`, `preset validate` take the machine GPU lock when the bundle provides one (lesson) | complete | - | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
+| U12 | Usage errors: empty `oc set`, unknown `--phases`, bad `--core-steps`; each shows the subcommand's usage; failures are logged; log rotates | complete | - | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
+| U13 | PyTorch wheel indexes follow what the index serves today (cu126, cu130, cu132) | complete | - | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
+| U14 | `doctor` and `setup` under 1 s (cached CUDA probe, one PowerShell call, parallel probes) | complete | - | cmd:gpuforge doctor (timed) | cmd:gpuforge doctor @ 6dff9b0 exit=0, 494 ms warm (3.7 s on the first run after an interpreter or driver change); was 5,575 ms |
+| U15 | `tune --quick` and `--budget MINUTES` (lesson); quick results never become `measured` presets | complete | U6 | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
+| U16 | `gpuforge verify [--quick]`: data, pins, version mirrors, every documented command against the parser, test suite; ends with `failures[]`. `capabilities` lists nested options | complete | - | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
+| U17 | Release: built twice, manifest, older archives pruned; CI on 3.10/3.14/3.15 runs `verify`; tag workflow publishes with an attestation; Dependabot for actions | complete | U16 | cmd:python tools/build_release.py | cmd:python tools/build_release.py HEAD --dist <temp> @ 6dff9b0 exit=0 (reproducible, 61 files); workflows: see STATE.md release record |
+| U18 | Upstream pin 84c170b -> 35c302f through the gate (installer diff review, rebuild, hash) | complete | U2 | cmd:gpuforge unlock build | cmd:gpuforge unlock build @ 6dff9b0 exit=0 (reproduced e2780f1a...c231 at 35c302f) |
+| U19 | Dead code out (unused installer actions, unused `doctor.run(offline)`), FireStorm config read byte-safe | complete | - | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
+| U20 | Docs, skill, STATE, changelog, version 0.2.0; lessons closed | complete | U1-U19 | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 (111 tests, 135 documented commands, no failures) |
+| U21 | Logon task registered with a relative launcher failed at every logon: absolute path, and `doctor` / `persist status` report a task that cannot run | complete | - | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0; cmd:gpuforge doctor @ 6dff9b0 exit=0 (logon-task warn on the reference machine until the task is registered again) |
+| U22 | Independent review of c5a4e15: budget-cut phases as preset evidence, failed BitLocker probe shown as off, log rotation missing, lock file taken over while being written, `--budget nan`, release without a green CI run | complete | U1-U20 | cmd:gpuforge verify | cmd:gpuforge verify @ 6dff9b0 exit=0 |
 
 ## Decisions
 See DECISIONS.md.
