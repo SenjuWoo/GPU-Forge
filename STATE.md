@@ -1,6 +1,6 @@
 # STATE - GPU-Forge
 
-- **Version:** 0.2.0 (single source: `src/gpuforge/__init__.py`; mirrors VERSION and CHANGELOG, checked by `gpuforge verify`)
+- **Version:** 0.2.1 (single source: `src/gpuforge/__init__.py`; mirrors VERSION and CHANGELOG, checked by `gpuforge verify`)
 - **Goal:** owner forge for NVIDIA GPU work: RTX 40 tensor unlock on Windows, measured presets for the
   RTX 4080 SUPER Zotac Trinity (gaming + AI image generation), benchmarks and stability evidence.
 - **Build/run:** `gpuforge verify` is the gate (`--quick` while iterating); `gpuforge doctor` on hardware
@@ -10,7 +10,7 @@
   builds the archive (`tools/build_release.py`), attests it and publishes it with `SHA256SUMS` and a manifest.
 - **Logs:** `.gpuforge/logs/gpuforge.jsonl` (rotates at 2 MiB); results `.gpuforge/results/`; upstream installer
   log `%ProgramData%\GPU-Unlock\installer.log`.
-- **Last known good:** 0.2.0 (`gpuforge verify` clean with 111 tests, doctor green on the reference card).
+- **Last known good:** 0.2.1 (`gpuforge verify` clean with 112 tests, doctor green on the reference card).
   Released as v0.2.0 from commit ac997b8 (CI run 47225940710, release run 47226249598; zip SHA-256
   `58b5eaf137021fa464d183d1828bde723bb5da661e7a610ffff48b0f8395e42b`). Installed on the reference machine.
   Rollback: tag `v0.1.2`.

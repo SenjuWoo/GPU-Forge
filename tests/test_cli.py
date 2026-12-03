@@ -102,6 +102,11 @@ class GpuLock(unittest.TestCase):
         with lock.gpu("later") as held:
             self.assertTrue(held)
 
+    @unittest.skipUnless(os.name == "nt", "Windows process rights")
+    def test_a_holder_this_process_may_not_query_is_alive(self):
+        self.assertTrue(lock._alive(4), "the System process: OpenProcess is denied, which is not 'gone'")
+        self.assertFalse(lock._alive(2 ** 22 + 12345))
+
     def test_stale_lock_is_taken_over(self):
         for rec in ({"holder": "expired", "pid": os.getpid(), "expires": time.time() - 5},
                     {"holder": "dead", "pid": 2 ** 22 + 12345, "expires": time.time() + 999}, "not json"):

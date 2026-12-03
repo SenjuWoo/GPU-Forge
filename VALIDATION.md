@@ -1,4 +1,4 @@
-# VALIDATION - GPU-Forge 0.2.0
+# VALIDATION - GPU-Forge 0.2.1
 
 Reference hardware: RTX 4080 SUPER `10de:2702` subsys `19da:4702` (Zotac Trinity), VBIOS 95.03.44.00.dd, driver
 621.40, Windows 11, AM5 board with ASUS UEFI.
@@ -7,7 +7,7 @@ Reference hardware: RTX 4080 SUPER `10de:2702` subsys `19da:4702` (Zotac Trinity
 
 | Claim | Command | Result |
 |---|---|---|
-| Gate | `gpuforge verify` | no failures: version mirrors, facts, cards, presets, pins, 135 documented commands parsed against the parser, source compiles, 111 offline tests (core, safety, command surface, installers) |
+| Gate | `gpuforge verify` | no failures: version mirrors, facts, cards, presets, pins, 135 documented commands parsed against the parser, source compiles, 112 offline tests (core, safety, command surface, installers) |
 | Tests bind the safety rules (0.1.0, not repeatable) | 67 single-behaviour mutations of `src/` in a scratch copy | 67 of 67 turned the suite red. The mutation list was not kept in the repository, so this is a record of that run, not a check anyone can run again |
 | Install | `Install.ps1 -Full` | venv, launcher on PATH, skill copied, optional parts reported ready |
 | Fresh install from the release archive | archive extracted into a temp folder with a space in its path; `Install.ps1 -Torch -Unlock -Yes`, then `gpuforge setup`, `gpuforge bench --quick` through the launcher, then `Uninstall.ps1` | PyTorch 2.14.1+cu126 downloaded and used by the benchmark (FP16 107.5 TFLOPS, 0 wrong results); EFI rebuilt to the pinned hash; uninstall removed the launcher and the PATH entry. About 3 minutes on a fast line, 4.1 GB on disk |

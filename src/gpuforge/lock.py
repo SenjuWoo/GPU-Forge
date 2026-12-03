@@ -33,11 +33,13 @@ def _alive(pid: int) -> bool:
         return False
     if os.name == "nt":
         import ctypes
-        k = ctypes.windll.kernel32
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
         k.OpenProcess.restype = ctypes.c_void_p
         h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
         if not h:
-            return False
+            # Access denied (5) means the process exists and this one may not look at it, e.g. an elevated
+            # tune seen from a normal shell: a holder that cannot be asked is alive, never stale.
+            return ctypes.get_last_error() == 5
         code = ctypes.c_ulong()
         ok = k.GetExitCodeProcess(ctypes.c_void_p(h), ctypes.byref(code))
         k.CloseHandle(ctypes.c_void_p(h))

@@ -143,9 +143,10 @@ def win_events(filter_ht: str, pipeline: str = "", timeout=60) -> list:
     """Events from a Windows log through Get-WinEvent -FilterHashtable @{<filter_ht>}, piped into
     <pipeline>. 'No event matches' is the only empty answer: a log that cannot be opened or read
     (missing, access denied, service stopped) raises, like every other failure of the query."""
-    q = ("$(try { Get-WinEvent -FilterHashtable @{" + filter_ht + "} -ErrorAction Stop } "
-         "catch { if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { throw } })"
-         + (" | " + pipeline if pipeline else ""))
+    # The pipeline sits inside the try so that a 'Select-Object -First n' in it stops the log read early.
+    q = ("$(try { Get-WinEvent -FilterHashtable @{" + filter_ht + "} -ErrorAction Stop"
+         + (" | " + pipeline if pipeline else "")
+         + " } catch { if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { throw } })")
     return powershell_list(q, timeout=timeout)
 
 

@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## [0.2.1] - 2026-12-03
 
+- The GPU lock treated a holder it was not allowed to query (an elevated `tune` seen from a normal terminal) as
+  gone and took the lock over. Access denied now counts as alive.
+- `events` read the whole time window before taking the first rows (0.2.0 regression: 1.1 s instead of 0.6 s for
+  a day); the log read stops at the limit again.
 - `tools/build_release.py` pins the time zone, so a local build has the same SHA-256 as the published archive on
   any machine (the 0.2.0 archive was built in UTC; a local build without the pin differed in the stored times).
 - The release workflow accepts any successful CI run on the tagged commit; it used to read the newest run, which
