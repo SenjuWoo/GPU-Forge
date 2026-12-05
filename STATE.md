@@ -9,6 +9,7 @@
 - **Release:** push, wait for CI on that commit, then push the tag `vX.Y.Z`: `.github/workflows/release.yml`
   builds the archive (`tools/build_release.py`), attests it and publishes it with `SHA256SUMS` and a manifest.
 - **Logs:** `.gpuforge/logs/gpuforge.jsonl` (rotates at 2 MiB); results `.gpuforge/results/`; upstream installer
+- **References:** `reference/nvidia-skills/` is a local gitignored copy of NVIDIA/skills (Apache-2.0, placed 2026-12-05 from Tools\Github); evaluate individual skills before installing any into agent hosts.
   log `%ProgramData%\GPU-Unlock\installer.log`.
 - **Last known good:** 0.2.1 (`gpuforge verify` clean with 112 tests, doctor green on the reference card).
   Released as v0.2.1 from commit b52cb9f (CI run 47228265788, release run 47228551502; zip SHA-256
