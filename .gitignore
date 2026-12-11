@@ -5,7 +5,7 @@ __pycache__/
 build/
 dist/
 *.log
-FIELD-REPORTS.md
+/lesson-inbox/
 LOCAL.md
 reference/
 

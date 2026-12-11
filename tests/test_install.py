@@ -300,7 +300,7 @@ class ReleaseArchive(unittest.TestCase):
                 vfile = z.read(f"{name}/VERSION")
             entry = next(f for f in m["files"] if f["path"] == "VERSION")
             self.assertEqual((entry["bytes"], entry["sha256"]), (len(vfile), hashlib.sha256(vfile).hexdigest()))
-            self.assertFalse(any(p.startswith(("tests/", ".github/", "lessons/")) for p in paths))
+            self.assertFalse(any(p.startswith(("tests/", ".github/", "lesson-inbox/")) for p in paths))
             sums = (dist / "SHA256SUMS").read_bytes().decode()
             self.assertEqual(sums, f"{hashlib.sha256(zip_bytes).hexdigest()}  {name}.zip\n"
                                    f"{hashlib.sha256(m_bytes).hexdigest()}  {name}.manifest.json\n")
