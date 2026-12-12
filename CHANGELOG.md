@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 - 2026-12-11
+
+AI-first contract: --json accepted on every command, capabilities and plan on every forge, an opt-in stdio MCP bridge (python forge_mcp.py: plan, capabilities, doctor, run), and an agent-contract test in the suite.
+
 ## [0.2.1] - 2026-12-03
 
 - The GPU lock treated a holder it was not allowed to query (an elevated `tune` seen from a normal terminal) as

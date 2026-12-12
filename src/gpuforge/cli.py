@@ -545,7 +545,7 @@ def _elevated(argv, pretty):
 
 
 def main(argv=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
+    argv = [x for x in (sys.argv[1:] if argv is None else argv) if x != "--json"]  # output is always JSON: accept the --json agents pass to every forge
     if "--argv-b64" in argv:  # internal: how the elevated child receives its arguments
         import base64
         i = argv.index("--argv-b64")
