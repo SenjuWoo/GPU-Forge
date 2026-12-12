@@ -1,3 +1,4 @@
+- Released v0.2.2 (2026-12-11) from 9a3fee4: AI-first contract (every command takes --json; capabilities and plan everywhere; opt-in MCP bridge). CI: ci SUCCESS https://github.com/SenjuWoo/GPU-Forge/actions/runs/48924027071. Assets: gpu-forge-0.2.2.zip, SHA256SUMS.
 # STATE - GPU-Forge
 
 - **Version:** 0.2.1 (single source: `src/gpuforge/__init__.py`; mirrors VERSION and CHANGELOG, checked by `gpuforge verify`)
