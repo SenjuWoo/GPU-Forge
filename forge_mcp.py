@@ -26,7 +26,7 @@ FORGE = {
     "pythonpath": ["src"],    # folders (relative to this file) put on PYTHONPATH
     "plan": ["plan"],            # route a plain-language request
     "doctor": ["doctor"],        # health report as JSON
-    "capabilities": ["capabilities"],    # full command listing
+    "capabilities": ["capabilities", "--full"],    # full command listing
 }
 # -----------------------------------------------------------------------------
 

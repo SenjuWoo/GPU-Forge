@@ -7,7 +7,9 @@ Add --pretty anywhere for indented output, --elevate to run one command elevated
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
+import re
 import sys
 
 from . import __version__
@@ -17,7 +19,26 @@ from .util import ForgeError, UsageError, log
 class Parser(argparse.ArgumentParser):
     def error(self, message):
         # the fix is the right call for the command that was mistyped, not a pointer to the top-level help
-        raise UsageError(f"{self.prog}: {message}", " ".join(self.format_usage().split()) + f"   (details: {self.prog} --help)")
+        nxt = f"{self.prog} --help"
+        m = re.search(r"invalid choice: '([^']*)'", message)
+        if m and self.prog == "gpuforge":   # an unknown command: name the closest one, else the brief listing
+            close = difflib.get_close_matches(m.group(1), list(COMMANDS), n=1, cutoff=0.6)
+            nxt = f"gpuforge {close[0]} --help" if close else "gpuforge capabilities"
+            raise UsageError(f"{self.prog}: {message}", f"use one of the commands 'gpuforge capabilities' lists   (next: {nxt})", nxt)
+        raise UsageError(f"{self.prog}: {message}", " ".join(self.format_usage().split()) + f"   (details: {self.prog} --help)", nxt)
+
+
+def _usage_next(e, argv):
+    """The exact command an agent runs after a usage error: the error's own, else the help of the
+    (sub)command that was called. Never the example in the fix: that may be a write (oc set, tune)."""
+    if getattr(e, "next", None):
+        return e.next
+    path = []
+    for t in argv[:2]:
+        if not re.fullmatch(r"[a-z][a-z-]*", t):
+            break
+        path.append(t)
+    return "gpuforge " + (" ".join(path) + " --help" if path and path[0] in COMMANDS else "capabilities")
 
 
 COMMANDS = {}
@@ -37,7 +58,11 @@ def c_version(a, out):
     return {"version": __version__}
 
 
-@command("capabilities", "every command in this version (generated from the parser)")
+GLOBAL_OPTIONS = ["--json", "--pretty", "--elevate"]
+LISTING_CEILING = 8 * 1024   # default output of a listing command stays under this many bytes; --full lifts it
+
+
+@command("capabilities", "every command in this version, generated from the parser (--full: every option)")
 def c_capabilities(a, out):
     def opts(sp):
         return sorted(o for act in sp._actions for o in act.option_strings if o.startswith("--") and o != "--help")
@@ -52,9 +77,14 @@ def c_capabilities(a, out):
             for act in sp._actions:
                 if isinstance(act, argparse._SubParsersAction):
                     subs = {n: {"arguments": args(x), "options": opts(x)} for n, x in sorted(act.choices.items())}
-            cmds.append({"command": name, "help": COMMANDS.get(name, (None, ""))[1], "subcommands": sorted(subs),
-                         "arguments": args(sp), "options": opts(sp), "sub": subs})
-    return {"commands": cmds, "global_options": ["--pretty", "--elevate"]}
+            row = {"command": name, "help": COMMANDS.get(name, (None, ""))[1], "subcommands": sorted(subs)}
+            if a.full:
+                row.update({"arguments": args(sp), "options": opts(sp), "sub": subs})
+            cmds.append(row)
+    r = {"commands": cmds, "global_options": GLOBAL_OPTIONS}
+    if not a.full:
+        r["next"] = "gpuforge capabilities --full (every argument and option), or gpuforge <command> --help"
+    return r
 
 
 @command("doctor", "health: toolchain, GPU, unlock prerequisites, payload")
@@ -82,7 +112,11 @@ def c_plan(a, out):
 @command("facts", "verified facts with tier and source")
 def c_facts(a, out):
     from . import knowledge
-    return {"facts": knowledge.facts(a.grep, a.topic)}
+    fs = knowledge.facts(a.grep, a.topic)
+    if a.full:
+        return {"facts": fs}
+    return {"facts": [{k: v for k, v in f.items() if k != "source"} for f in fs],
+            "next": "gpuforge facts --full (adds each fact's source)"}
 
 
 @command("card", "this card's identity and unlock admission per route")
@@ -266,6 +300,10 @@ def c_events(a, out):
     from .util import win_events
     if a.hours <= 0:
         raise UsageError("events: --hours needs a positive number", "gpuforge events --hours 24")
+    if a.limit is None:
+        a.limit = EVENTS_FULL if a.full else EVENTS_BRIEF
+    if a.limit <= 0:
+        raise UsageError("events: --limit needs a positive number", "gpuforge events --hours 24 --limit 20")
     ev = win_events("LogName='System'; StartTime=(Get-Date).AddHours(-%d)" % a.hours,
                     "Where-Object { $_.ProviderName -match 'nvlddmkm|WHEA' -or ($_.ProviderName -eq 'Display' -and $_.Id -eq 4101) "
                     "-or ($_.ProviderName -eq 'Microsoft-Windows-Kernel-Power' -and $_.Id -eq 41) -or ($_.ProviderName -eq 'EventLog' -and $_.Id -eq 6008) "
@@ -278,9 +316,22 @@ def c_events(a, out):
                     % (a.limit + 1), timeout=120)
     more = len(ev) > a.limit
     ev = ev[: a.limit]
+    if not a.full:   # the brief listing keeps each message's head; --full keeps up to 200 characters
+        ev = [{**e, "Message": _cut(e.get("Message"), EVENTS_BRIEF_MESSAGE)} if isinstance(e, dict) else e for e in ev]
     if ev:
         out.warnings.append(f"{len(ev)}{'+' if more else ''} driver reset / crash / WHEA events in the last {a.hours} h (newest first)")
-    return {"hours": a.hours, "events": ev, "truncated": more}
+    r = {"hours": a.hours, "events": ev, "truncated": more}
+    if more:
+        r["next"] = f"gpuforge events --hours {a.hours} --limit {a.limit * 2}" + ("" if a.full else " --full")
+    return r
+
+
+EVENTS_BRIEF, EVENTS_FULL, EVENTS_BRIEF_MESSAGE = 20, 50, 120
+
+
+def _cut(text, n):
+    text = "" if text is None else str(text)
+    return text if len(text) <= n else text[: n - 3] + "..."
 
 
 @command("unlock", "tensor unlock via the pinned Ada UEFI port: setup, build, check, install, trial, status")
@@ -366,11 +417,17 @@ def c_results(a, out):
 # --- parser ---------------------------------------------------------------------
 
 def build_parser():
-    p = Parser(prog="gpuforge", description="GPU-Forge: NVIDIA tensor unlock, measured tuning and presets.")
+    p = Parser(prog="gpuforge", description="GPU-Forge: NVIDIA tensor unlock, measured tuning and presets.",
+               epilog="Global options, accepted anywhere on the line: --json (output is always one JSON object; "
+                      "accepted for agents), --pretty (indented JSON), --elevate (run this one command elevated: "
+                      "one UAC prompt). Exit codes: 0 ok, 1 failure, 2 usage, 3 environment. "
+                      "Start with: gpuforge doctor, then gpuforge plan \"<request>\".")
     p.add_argument("--version", "-V", action="version", version=f"gpuforge {__version__}")
     s = p.add_subparsers(dest="cmd", required=True, parser_class=Parser)
-    for name in ("version", "capabilities", "doctor"):
+    for name in ("version", "doctor"):
         s.add_parser(name, help=COMMANDS[name][1])
+    sp = s.add_parser("capabilities", help=COMMANDS["capabilities"][1])
+    sp.add_argument("--full", action="store_true", help="every argument and option of every command and subcommand")
     sp = s.add_parser("verify", help=COMMANDS["verify"][1])
     sp.add_argument("--quick", action="store_true", help="data, pins, versions and documented commands only (no test suite)")
     sp = s.add_parser("plan", help=COMMANDS["plan"][1])
@@ -378,6 +435,7 @@ def build_parser():
     sp = s.add_parser("facts", help=COMMANDS["facts"][1])
     sp.add_argument("--grep")
     sp.add_argument("--topic", choices=["unlock", "oc", "upstream"])
+    sp.add_argument("--full", action="store_true", help="include each fact's source")
     sp = s.add_parser("card", help=COMMANDS["card"][1])
     sp.add_argument("--pci", help="vendor:device, e.g. 10de:2702 (default: the installed card)")
 
@@ -443,7 +501,8 @@ def build_parser():
 
     sp = s.add_parser("events", help=COMMANDS["events"][1])
     sp.add_argument("--hours", type=int, default=24)
-    sp.add_argument("--limit", type=int, default=50, help="newest events to return (default 50)")
+    sp.add_argument("--limit", type=int, help=f"newest events to return (default {EVENTS_BRIEF}, {EVENTS_FULL} with --full)")
+    sp.add_argument("--full", action="store_true", help=f"up to {EVENTS_FULL} events with up to 200 characters of message each")
 
     sp = s.add_parser("unlock", help=COMMANDS["unlock"][1])
     o = sp.add_subparsers(dest="unlock_cmd", required=True, parser_class=Parser)
@@ -528,7 +587,8 @@ def _elevated(argv, pretty):
     enc = base64.b64encode(ps.encode("utf-16-le")).decode()
     outer = ("try { $p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList "
              f"'-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','{enc}'; exit $p.ExitCode }} catch {{ exit 1223 }}")
-    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", outer], capture_output=True, text=True)
+    from .util import ps_env
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", outer], capture_output=True, text=True, env=ps_env())
     try:
         with open(tmp, encoding="utf-8") as f:
             text = f.read()
@@ -568,13 +628,17 @@ def main(argv=None):
                 return e.code
     out = Out()
     name = argv[0] if argv else ""
-    code, data = 0, None
+    code, data, usage = 0, None, None
     try:
         a = build_parser().parse_args(argv)
         name = a.cmd
         data = COMMANDS[a.cmd][0](a, out)
         if out.errors:
             code = 1
+    except UsageError as e:   # exit 2: the envelope also says, at the top, what was wrong and what to run next
+        usage = {"error": str(e), "fix": e.fix, "next": _usage_next(e, argv)}
+        out.errors.append({"message": str(e), "fix": e.fix, "next": usage["next"]})
+        code = e.code
     except ForgeError as e:
         out.errors.append({"message": str(e), "fix": e.fix})
         code = e.code
@@ -588,7 +652,7 @@ def main(argv=None):
         log("cli.failed", argv=argv, code=code, errors=[e.get("message") for e in out.errors][:5],
             trace=next((e["trace"] for e in out.errors if e.get("trace")), None))
     doc = {"ok": code == 0, "command": name, "version": __version__, "data": data,
-           "errors": out.errors, "warnings": out.warnings, "gaps": out.gaps}
+           "errors": out.errors, "warnings": out.warnings, "gaps": out.gaps, **(usage or {})}
     text = json.dumps(doc, indent=1 if pretty else None, default=str) + "\n"
     if out_file:
         with open(out_file, "w", encoding="utf-8") as f:

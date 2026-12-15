@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 from .nvml import Nvml
-from .util import PRESETS, ForgeError, home, load_json, log, require_admin, sub, write_json
+from .util import PRESETS, ForgeError, home, load_json, log, replace_retry, require_admin, sub, write_json
 
 FIRESTORM_DIRS = [Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "ZotacFireStorm"]
 
@@ -345,7 +345,7 @@ def export_firestorm(mapping: dict[int, str], dry=False):
     cp.write(buf, space_around_delimiters=False)
     tmp = cfg.with_suffix(".cfg.tmp")
     tmp.write_text(buf.getvalue(), encoding="latin-1")
-    os.replace(tmp, cfg)
+    replace_retry(tmp, cfg)
     # keep the oldest backup (the config before the forge touched it) and the newest (the rollback)
     old = sorted(sub("backups").glob(f"{cfg.name}.*.bak"))
     pruned = [str(b) for b in old[1:-1]]

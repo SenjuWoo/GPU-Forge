@@ -42,7 +42,7 @@ class Contract(unittest.TestCase):
         self.assertTrue(d["errors"][0]["fix"])
 
     def test_capabilities_generated(self):
-        code, d = run_cli("capabilities")
+        code, d = run_cli("capabilities", "--full")
         names = {c["command"] for c in d["data"]["commands"]}
         self.assertTrue({"doctor", "plan", "facts", "oc", "tune", "preset", "unlock", "bench", "persist", "setup"} <= names)
         tn = next(c for c in d["data"]["commands"] if c["command"] == "tune")

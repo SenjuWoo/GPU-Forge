@@ -16,7 +16,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from .util import ForgeError, forge_root, is_admin, load_json, log, sub, write_json
+from .util import ForgeError, forge_root, is_admin, load_json, log, ps_env, sub, write_json
 
 # Fix text for each installer check name (core.ps1 'check').
 FIXES = {
@@ -237,7 +237,8 @@ def core(action: str, extra: list[str] | None = None, confirm=False):
     if action in ACTIONS_WRITE and not dry:
         args.append("-Yes")
     try:
-        r = subprocess.run(args, cwd=d / "installer", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600)
+        r = subprocess.run(args, cwd=d / "installer", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600,
+                           env=ps_env())   # the installer hashes with Get-FileHash
     except subprocess.TimeoutExpired as e:
         raise ForgeError(f"installer '{action}' did not finish in an hour",
                          "read the installer log at %ProgramData%\\GPU-Unlock\\installer.log, then run 'gpuforge unlock status'") from e

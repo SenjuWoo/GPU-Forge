@@ -23,8 +23,12 @@ class ForgeError(Exception):
 
 
 class UsageError(ForgeError):
-    def __init__(self, message, fix=""):
+    """A call the parser or a command refused (exit 2). next: the one command to run next, when the
+    caller knows it better than the generic '<the command> --help'."""
+
+    def __init__(self, message, fix="", next=None):
         super().__init__(message, fix, 2)
+        self.next = next
 
 
 def forge_root() -> Path:
@@ -82,7 +86,19 @@ def write_json(path: Path, data):
         f.write("\n")
         f.flush()
         os.fsync(f.fileno())  # without this a system crash right after the rename leaves a file of NULs
-    os.replace(tmp, path)
+    replace_retry(tmp, path)
+
+
+def replace_retry(src, dst, attempts=40, pause=0.05):
+    """os.replace that waits out a short-lived hold on the target: on Windows a virus scanner or the search
+    indexer opens a freshly written file for a moment, and the replace fails with access denied."""
+    for i in range(attempts):
+        try:
+            return os.replace(src, dst)
+        except PermissionError:
+            if i == attempts - 1:
+                raise
+            time.sleep(pause)
 
 
 def is_windows() -> bool:
@@ -105,11 +121,21 @@ def require_admin(what: str):
                          "open Terminal/PowerShell with 'Run as administrator' and run the same gpuforge command", 3)
 
 
+def ps_env(environ=None) -> dict:
+    """Environment for a Windows PowerShell 5.1 child. A PSModulePath inherited from a PowerShell 7 parent
+    points 5.1 at 7's modules, and built-in cmdlets such as Get-FileHash can fail to load; without the
+    variable, 5.1 builds its own default."""
+    env = dict(os.environ if environ is None else environ)
+    for k in [k for k in env if k.upper() == "PSMODULEPATH"]:
+        del env[k]
+    return env
+
+
 def powershell(script: str, timeout=60) -> str:
     """Run a PowerShell snippet (argv, no shell string) and return stdout."""
     try:
         r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
-                           capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+                           capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace", env=ps_env())
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return r.stdout.strip()
@@ -122,7 +148,7 @@ def powershell_list(script: str, timeout=60) -> list:
     try:
         r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
                             f"$r = @({script}); '{mark}' + (ConvertTo-Json -InputObject $r -Depth 4 -Compress)"],
-                           capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+                           capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace", env=ps_env())
     except (OSError, subprocess.TimeoutExpired) as e:
         raise ForgeError(f"a PowerShell query did not complete ({type(e).__name__})", "run the command again") from e
     line = next((x for x in reversed((r.stdout or "").splitlines()) if x.startswith(mark)), None)

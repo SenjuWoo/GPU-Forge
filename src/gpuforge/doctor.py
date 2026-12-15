@@ -1,13 +1,18 @@
 """Health checks, each with a fix. They fail for different reasons, so every check names its group:
 payload (the forge's own files), toolchain (Python, Git, Zig, a CUDA PyTorch), gpu (driver, card,
-presets), state (an unfinished sweep, the logon preset) and system (what the unlock route needs)."""
+presets), state (an unfinished sweep, the logon preset), system (what the unlock route needs) and install
+(the install record, the agent skill copies by content hash, configured paths that are gone)."""
 from __future__ import annotations
 
+import hashlib
+import json
+import os
 import shutil
 import sys
 import threading
+from pathlib import Path
 
-from . import bench, knowledge, presets, unlock
+from . import __version__, bench, knowledge, presets, unlock
 from .util import ForgeError, forge_root, is_admin, is_windows, load_json
 
 
@@ -33,6 +38,74 @@ def _background(fn):
             raise box["error"]
         return box["value"]
     return result
+
+
+def _tree_hashes(folder: Path) -> dict:
+    out = {}
+    for f in sorted(folder.rglob("*")):
+        if f.is_file():
+            out[f.relative_to(folder).as_posix()] = hashlib.sha256(f.read_bytes()).hexdigest()
+    return out
+
+
+SKILL_FIX = "powershell -NoProfile -ExecutionPolicy Bypass -File Install.ps1 -Skills -SkipTests   (from the forge folder)"
+
+
+def install_checks(state: Path | None = None, user_home: Path | None = None, root: Path | None = None, environ=None):
+    """The install as this PC has it: the install record and the paths it names, the agent skill copies
+    compared with the source by content hash (never by a version stamp), and GPUFORGE_* paths that are
+    set but gone. All of it is a warning with a fix, never a red forge."""
+    env = os.environ if environ is None else environ
+    root = root or forge_root()
+    if state is None:
+        base = env.get("GPUFORGE_INSTALL_STATE") or (os.path.join(env["LOCALAPPDATA"], "GPUForge") if env.get("LOCALAPPDATA") else None)
+        state = Path(base) if base else None
+    user_home = user_home or Path(env.get("USERPROFILE") or Path.home())
+    checks = []
+    rec = None
+    if state and (state / "install.json").exists():
+        try:
+            with open(state / "install.json", encoding="utf-8-sig") as f:
+                rec = json.load(f)
+        except (OSError, ValueError) as e:
+            checks.append(_c("install", "install-record", "warn", f"{state / 'install.json'} is unreadable ({type(e).__name__})",
+                             "powershell -NoProfile -ExecutionPolicy Bypass -File Install.ps1 -SkipTests"))
+    if rec is None and not checks:
+        checks.append(_c("install", "install-record", "info", "no install record: running from this folder",
+                         "powershell -NoProfile -ExecutionPolicy Bypass -File Install.ps1 puts 'gpuforge' on PATH"))
+    elif rec is not None:
+        gone = [f"{k} {rec[k]}" for k in ("root", "launcher") if rec.get(k) and not Path(str(rec[k])).exists()]
+        here = rec.get("root") and Path(str(rec["root"])).exists() and os.path.samefile(str(rec["root"]), root)
+        if gone:
+            checks.append(_c("install", "install-record", "warn", "configured path no longer exists: " + ", ".join(gone),
+                             "run Install.ps1 from the forge folder you use now"))
+        elif not here:
+            checks.append(_c("install", "install-record", "warn", f"the installed launcher runs {rec.get('root')}, this run is {root}",
+                             "run Install.ps1 from the folder that should own the 'gpuforge' command"))
+        elif rec.get("version") != __version__:
+            checks.append(_c("install", "install-record", "warn", f"install record says {rec.get('version')}, this folder is {__version__}",
+                             "powershell -NoProfile -ExecutionPolicy Bypass -File Install.ps1 -SkipTests"))
+        else:
+            checks.append(_c("install", "install-record", "pass", f"{__version__} from this folder"))
+    src = root / "skills" / "gpu-forge"
+    if src.is_dir():
+        want = _tree_hashes(src)
+        targets = [Path(str(p)) for p in (rec or {}).get("skills") or []] or \
+                  [user_home / ".claude" / "skills" / "gpu-forge", user_home / ".agents" / "skills" / "gpu-forge"]
+        for t in targets:
+            if not t.is_dir():
+                if rec and str(t) in [str(p) for p in rec.get("skills") or []]:
+                    checks.append(_c("install", "skill-drift", "warn", f"{t} is recorded but gone", SKILL_FIX))
+                continue
+            have = _tree_hashes(t)
+            diff = sorted(k for k in set(want) | set(have) if want.get(k) != have.get(k))
+            checks.append(_c("install", "skill-drift", "warn" if diff else "pass",
+                             f"{t}: " + (f"differs from the source in {', '.join(diff[:5])}" if diff else "matches the source (SHA-256)"),
+                             SKILL_FIX if diff else ""))
+    for k in ("GPUFORGE_TORCH_PYTHON", "GPUFORGE_ZIG", "GPUFORGE_ADA_DIR", "GPUFORGE_ROOT"):
+        if env.get(k) and not Path(env[k]).exists():
+            checks.append(_c("install", "configured-path", "warn", f"{k}={env[k]} does not exist", f"set {k} to an existing path, or remove it"))
+    return checks
 
 
 def run():
@@ -137,6 +210,10 @@ def run():
                          "the one 4080 SUPER report stopped at 'ownership' with three displays; trial with one" if len(mons) > 1 else ""))
         checks.append(_c("system", "elevated", "pass" if is_admin() else "info", "administrator" if is_admin() else "normal user",
                          "" if is_admin() else "oc/tune/preset apply/unlock install need an elevated terminal (or --elevate)"))
+    try:
+        checks += install_checks()
+    except (OSError, ValueError) as e:   # the install picture is advice; it never breaks the report
+        checks.append(_c("install", "install-record", "warn", f"could not read the install ({type(e).__name__}: {e})", SKILL_FIX))
     fails = [c for c in checks if c["status"] == "fail"]
     groups = {}
     for c in checks:
