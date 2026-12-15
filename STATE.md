@@ -4,15 +4,14 @@
   CHANGELOG `## [X.Y.Z]` heading, this line and QUALITY.md agree)
 - **Goal:** owner forge for NVIDIA GPU work: RTX 40 tensor unlock on Windows, measured presets for the
   RTX 4080 SUPER Zotac Trinity (gaming + AI image generation), benchmarks and stability evidence.
-- **Last known good (published):** v0.2.2, tag at 829ecbd, release run 48941187295, zip
-  `gpu-forge-v0.2.2.zip` SHA-256 `048f8119d7b435aaa7bf0bebe9aa01bde400d9f797780a0423bfe1c48a56b16e`. That tag
-  was moved twice and its assets replaced (see VALIDATION.md); it stays as it is. Rollback: tag `v0.2.1`.
-- **0.3.0:** committed locally, not pushed or tagged. Release by the steps in AGENTS.md "Release".
+- **Last known good (published):** v0.3.0, tag at bae42f8 (CI 49636605356 and CodeQL 49636604903 green on
+  it before the tag), release run 49637173638, zip `gpu-forge-v0.3.0.zip` SHA-256
+  `84a06cedbef7e08909b48be171b3b6da9704fdc798b141e8906f045111904f97` (= `SHA256SUMS` = local build;
+  attestation verifies). Installed on the reference machine; doctor install group passes. Rollback: tag
+  `v0.2.2` (its tag was moved twice before 0.3.0, see VALIDATION.md; it stays as it is).
 
 ## Next action
-- Release 0.3.0 (AGENTS.md "Release"): push main, wait for CI on that SHA, then tag `v0.3.0`; the release
-  workflow now waits for CI and refuses to publish a version from a moved tag.
-- Hardware (owner): the driver events below.
+- Hardware (owner): the driver events below (PLAN H1).
 
 ## Open limits
 - Driver events (owner's call, nothing changed by the forge): bugcheck 0x133 (DPC watchdog) on

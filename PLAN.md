@@ -4,7 +4,6 @@ Live rows only: finished work leaves at release (CHANGELOG.md and git keep it). 
 
 | ID | Task | Status | Owner | Verify | Note |
 |---|---|---|---|---|---|
-| R1 | Release 0.3.0: push main, CI green on the SHA, tag `v0.3.0`, check assets, install | pending | release stage | `gh release download v0.3.0` + `sha256sum -c SHA256SUMS` + `gh attestation verify`; `gpuforge doctor` install group passes | steps in AGENTS.md "Release" |
 | H1 | Driver events with the `daily` preset: bugcheck 0x133 on 2026-12-10, nvlddmkm 153/13 events through 2026-12-15 | pending | owner (GPU load + UAC prompt) | `gpuforge preset validate daily` with the card idle; `gpuforge events --hours 72` | lower the preset if it fails or the events continue; until then FireStorm stock is the cautious choice |
 | H2 | 0.2.x/0.3.0 tune, soak and bench paths on the card under load | pending | owner (GPU load) | `gpuforge tune --quick --budget 8`, `gpuforge bench --quick` | offline suite only so far |
 | T8 | Unlock prerequisites (Secure Boot off, Fast Startup off) | pending | owner | `gpuforge unlock check` | deferred: Secure Boot stays on for anti-cheat games |
