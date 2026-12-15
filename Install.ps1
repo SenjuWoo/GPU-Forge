@@ -140,7 +140,15 @@ $venv = Join-Path $root '.venv'
 $vpy = Join-Path $venv 'Scripts\python.exe'
 if (-not $noVenv) {
   if (-not (Test-Path -LiteralPath $vpy)) {
-    & $py.Source -m venv $venv
+    # The venv comes from the base interpreter: a python on PATH can itself be another tool's venv.
+    # (Windows PowerShell 5.1 drops inner double quotes from native arguments: single quotes inside.)
+    $basePy = $py.Source
+    $probe = & $py.Source -c "import sys; print(getattr(sys, '_base_executable', sys.executable))"
+    if ($LASTEXITCODE -eq 0 -and $probe) {
+      $probe = ([string]($probe | Select-Object -Last 1)).Trim()
+      if ($probe -and (Test-Path -LiteralPath $probe)) { $basePy = $probe }
+    }
+    & $basePy -m venv $venv
     if ($LASTEXITCODE -ne 0) { throw "venv creation failed ($LASTEXITCODE)" }
   }
   & $vpy -m pip install --disable-pip-version-check --quiet -e $root

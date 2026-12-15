@@ -92,6 +92,8 @@ class InstallerCase(unittest.TestCase):
                  GPUFORGE_INSTALL_NO_PATH="1", USERPROFILE=str(self.home),
                  GPUFORGE_TASK_NAME=f"GPU-Forge test absent {uuid.uuid4().hex}")
         e.pop("GPUFORGE_HOME", None)
+        for k in [k for k in e if k.upper() == "PSMODULEPATH"]:   # Windows PowerShell 5.1 as START-HERE.bat starts it
+            del e[k]
         e.update(extra)
         return e
 

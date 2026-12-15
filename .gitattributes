@@ -11,6 +11,7 @@ tests export-ignore
 STATE.md export-ignore
 PLAN.md export-ignore
 VALIDATION.md export-ignore
+QUALITY.md export-ignore
 WORKSPACE_OWNERSHIP.md export-ignore
 tools/build_release.py export-ignore
 tools/make_presentation.py export-ignore

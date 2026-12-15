@@ -54,11 +54,16 @@ jobs:
           $env:GPUFORGE_INSTALL_STATE = Join-Path $env:RUNNER_TEMP 'gf-state'
           $binDir = Join-Path $env:GPUFORGE_INSTALL_STATE 'bin'
           $launcher = Join-Path $binDir 'gpuforge.cmd'
-          # Windows PowerShell 5.1, as START-HERE.bat runs it.
+          # Windows PowerShell 5.1, as START-HERE.bat runs it, without this pwsh 7's PSModulePath.
           function Invoke-Installer([string]$Script, [string[]]$Arguments) {
-            & powershell -NoProfile -ExecutionPolicy Bypass -File $Script @Arguments
+            $saved = $env:PSModulePath
+            $env:PSModulePath = $null
+            try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script @Arguments }
+            finally { $env:PSModulePath = $saved }
             if ($LASTEXITCODE -ne 0) { throw "$Script $Arguments exited $LASTEXITCODE" }
           }
+          Invoke-Installer (Join-Path $PWD 'Install.ps1') @('-DryRun', '-Full')
+          if (Test-Path $env:GPUFORGE_INSTALL_STATE) { throw 'the dry run wrote the install folder' }
           Invoke-Installer (Join-Path $PWD 'Install.ps1') @('-SkipTests')
           Invoke-Installer (Join-Path $PWD 'Install.ps1') @('-SkipTests')   # a second run converges
           $entries = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ -eq $binDir })

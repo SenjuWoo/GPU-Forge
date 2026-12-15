@@ -3,14 +3,27 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'existing tag to (re)publish, e.g. v0.3.0'
+        required: true
+      replace:
+        description: 'confirm replacing the assets of a release that was published from another commit'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     permissions:
       contents: write
       actions: read
@@ -18,19 +31,37 @@ jobs:
       attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+      REPLACE: ${{ inputs.replace && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
+      - name: Commit of the tag
+        run: |
+          sha=$(git rev-parse "refs/tags/$TAG^{commit}")
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+          echo "tag $TAG -> $sha"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.15'
       - name: CI passed on this commit
         run: |
-          result=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')
-          echo "successful ci.yml runs on $GITHUB_SHA: ${result:-0}"   # a run for the tag itself may still be going
-          test "${result:-0}" -ge 1
+          # A tag pushed while CI still runs waits here instead of failing: a failed release is what tempts a moved tag.
+          for i in $(seq 1 90); do
+            runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$SHA" --json status,conclusion)
+            ok=$(echo "$runs" | jq '[.[] | select(.conclusion == "success")] | length')
+            busy=$(echo "$runs" | jq '[.[] | select(.status != "completed")] | length')
+            echo "ci.yml on $SHA: ${ok} successful, ${busy} still running"
+            if [ "$ok" -ge 1 ]; then exit 0; fi
+            if [ "$busy" -eq 0 ] && [ "$i" -gt 2 ]; then
+              echo "::error::no successful ci.yml run on $SHA. Fix: make CI green on main first, then tag a new version (never move a published tag)"
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::CI on $SHA did not finish in 45 minutes"; exit 1
       - name: Gate
         run: |
           python -m pip install -e .
@@ -49,10 +80,33 @@ jobs:
               sys.exit(f"build problems: {d['problems']}")
           if d["version"] != tag.removeprefix("v"):
               sys.exit(f"VERSION {d['version']} does not match the tag {tag}")
+          if d["commit"] != os.environ["SHA"]:
+              sys.exit(f"built {d['commit']}, the tag is at {os.environ['SHA']}")
           name = os.path.basename(d["archive"])
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"version={d['version']}\nzip=dist/{name}\nmanifest=dist/{os.path.basename(d['manifest'])}\n")
           EOF
+      - name: A published version keeps its commit
+        id: existing
+        env:
+          MANIFEST: ${{ steps.build.outputs.manifest }}
+        run: |
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            echo "state=new" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/published"
+          gh release download "$TAG" --pattern "$(basename "$MANIFEST")" --dir "$RUNNER_TEMP/published" || true
+          published=$(jq -r '.commit // empty' "$RUNNER_TEMP/published/$(basename "$MANIFEST")" 2>/dev/null || true)
+          echo "published from: ${published:-unknown}; this run: $SHA"
+          if [ "$published" = "$SHA" ]; then
+            echo "state=same" >> "$GITHUB_OUTPUT"    # a retry of the same commit: the build is reproducible
+          elif [ "$REPLACE" = "true" ]; then
+            echo "::warning::replacing the assets of $TAG (published from ${published:-unknown}) with $SHA, as confirmed by replace=true"
+            echo "state=replace" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::$TAG was published from ${published:-an unknown commit}, this tag is at $SHA (the tag moved). Fix: bump the version and tag a new commit, or run this workflow by hand with tag=$TAG and replace=true"
+            exit 1
+          fi
       - uses: actions/attest@v4
         with:
           subject-path: ${{ steps.build.outputs.zip }}
@@ -61,10 +115,17 @@ jobs:
           VERSION: ${{ steps.build.outputs.version }}
           ZIP: ${{ steps.build.outputs.zip }}
           MANIFEST: ${{ steps.build.outputs.manifest }}
+          STATE: ${{ steps.existing.outputs.state }}
         run: |
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$ZIP" "$MANIFEST" dist/SHA256SUMS --clobber
-          else
-            gh release create "$TAG" "$ZIP" "$MANIFEST" dist/SHA256SUMS --title "GPU-Forge $VERSION" \
-              --notes-file dist/RELEASE-NOTES.md --verify-tag
-          fi
+          case "$STATE" in
+            new)
+              gh release create "$TAG" "$ZIP" "$MANIFEST" dist/SHA256SUMS --title "GPU-Forge $VERSION" \
+                --notes-file dist/RELEASE-NOTES.md --verify-tag ;;
+            same)
+              gh release upload "$TAG" "$ZIP" "$MANIFEST" dist/SHA256SUMS --clobber ;;
+            replace)
+              gh release upload "$TAG" "$ZIP" "$MANIFEST" dist/SHA256SUMS --clobber
+              gh release edit "$TAG" --notes-file dist/RELEASE-NOTES.md ;;
+            *)
+              echo "::error::unknown release state '$STATE'"; exit 1 ;;
+          esac
