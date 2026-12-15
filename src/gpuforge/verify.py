@@ -166,13 +166,34 @@ def _check_data(root: Path, parser, fail):
         fail("pins", "tools.lock.json", f"{type(e).__name__}: {e}")
 
 
-def _check_version(root: Path, fail):
+def changelog_heading(version: str) -> str:
+    """The CHANGELOG section heading the release builder needs: '## [X.Y.Z]' (brackets required).
+    tools/build_release.py builds its notes from the same pattern; a test pins the two together."""
+    return rf"^## \[{re.escape(version)}\]"
+
+
+# Records that mirror the version when they exist. The release archive ships without STATE.md (export-ignore),
+# so an installed copy skips that one. Each pattern captures the version the file states.
+VERSION_RECORDS = (("STATE.md", r"^- \*\*Version:\*\*\s*v?(\d+\.\d+\.\d+)"),
+                   ("QUALITY.md", r"^Version:\s*v?(\d+\.\d+\.\d+)"))
+
+
+def _check_version(root: Path, fail, version: str = __version__):
     v = root / "VERSION"
-    if v.exists() and v.read_text(encoding="utf-8").strip() != __version__:
-        fail("version", "VERSION", f"says {v.read_text(encoding='utf-8').strip()}, the package says {__version__}")
+    if v.exists() and v.read_text(encoding="utf-8").strip() != version:
+        fail("version", "VERSION", f"says {v.read_text(encoding='utf-8').strip()}, the package says {version}")
     cl = root / "CHANGELOG.md"
-    if cl.exists() and not re.search(rf"^## \[?{re.escape(__version__)}\]?", cl.read_text(encoding="utf-8"), re.M):
-        fail("version", "CHANGELOG.md", f"no section for {__version__}")
+    if cl.exists() and not re.search(changelog_heading(version), cl.read_text(encoding="utf-8"), re.M):
+        fail("version", "CHANGELOG.md", f"no '## [{version}]' section (the release notes are built from it)")
+    for rel, rx in VERSION_RECORDS:
+        f = root / rel
+        if not f.exists():
+            continue
+        m = re.search(rx, f.read_text(encoding="utf-8"), re.M)
+        if not m:
+            fail("version", rel, f"no version line matching {rx}")
+        elif m.group(1) != version:
+            fail("version", rel, f"says {m.group(1)}, the package says {version}")
     comp = root / "uabs-companion.json"
     if comp.exists():
         try:

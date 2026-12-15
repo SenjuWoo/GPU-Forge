@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # sibling helpers, also under 'python -m unittest tests.test_cli'
 
 from gpuforge import bench, cli, doctor, lock, persist, presets, setup, unlock, util, verify  # noqa: E402
 from gpuforge.util import write_json  # noqa: E402
@@ -53,7 +54,7 @@ class Usage(Home):
         self.assertIn("gpuforge oc set", doc["errors"][0]["fix"])
 
     def test_capabilities_list_what_the_parser_accepts(self):
-        _, doc = run_cli("capabilities")
+        _, doc = run_cli("capabilities", "--full")
         cmds = {c["command"]: c for c in doc["data"]["commands"]}
         self.assertLessEqual({"--quick", "--budget", "--no-lock"}, set(cmds["tune"]["options"]))
         self.assertIn("--slot", cmds["preset"]["sub"]["firestorm"]["options"])
