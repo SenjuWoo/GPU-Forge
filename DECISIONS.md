@@ -48,5 +48,15 @@
   from a quick sweep are kept.
 - **In-process system reads.** Registry and display facts come from winreg and user32; PowerShell is started
   only where nothing else answers (BitLocker, the event log), and slow probes run side by side.
+- **A published version is never re-published from another commit.** The release workflow waits for CI on the
+  tagged commit instead of failing early (an early failure is what led to the moved v0.2.2 tag), and when the
+  release exists it re-uploads only for the same commit. Another commit needs a new version, or a manual run with
+  `replace` set: a demanded confirmation, not a ban.
+- **NVIDIA/skills is not installed into agent hosts.** Triage of the 520 skills (local reference copy): none
+  touches overclocking, undervolting, NVML offsets or the unlock. The few GPU-related ones are developer tools:
+  `cuda-python` (writing CUDA from Python; not needed, the bench worker uses torch), `compute-sanitizer-diagnose-
+  cuda-bugs` (correctness of the user's own kernels; the forge has none), `nsight-port-cpu-to-gpu` (porting code
+  to CUDA; out of scope), `aisim-gpu-selection-and-sizing` (data-center inference sizing; out of scope). The rest
+  are TAO, DOCA, NeMo, BioNeMo and Jetson. Fetch one from NVIDIA/skills if a task ever needs it.
 - **Elevation is asked for, never taken.** Commands fail with exit 3 and a fix; `--elevate` reruns one command
   behind a UAC prompt, and `tools/elevated-session.ps1` batches several elevated steps behind one prompt.

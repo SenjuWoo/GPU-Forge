@@ -1,4 +1,4 @@
-# VALIDATION - GPU-Forge 0.2.1
+# VALIDATION - GPU-Forge 0.3.0
 
 Reference hardware: RTX 4080 SUPER `10de:2702` subsys `19da:4702` (Zotac Trinity), VBIOS 95.03.44.00.dd, driver
 621.40, Windows 11, AM5 board with ASUS UEFI.
@@ -16,6 +16,7 @@ Reference hardware: RTX 4080 SUPER `10de:2702` subsys `19da:4702` (Zotac Trinity
 | CI on the release commit ac997b8 | run 47225940710: Windows and Linux, Python 3.10 / 3.14 / 3.15 | `gpuforge verify`, installer twice + update from a second folder + uninstall (Windows), release archive (Linux), CLI smoke: all green. The first push failed on Windows because the installer tests compared an 8.3 temp path with its long form; reproduced locally and fixed in the tests |
 | Release v0.2.0 | tag workflow run 47226249598; `gh release download`, `sha256sum -c SHA256SUMS`, `gh attestation verify` | zip `58b5eaf1...e42b` and manifest match `SHA256SUMS`; attestation verifies; all 61 files in the zip match the manifest; a local `TZ=UTC` build of the tag has the same SHA-256 |
 | Release v0.2.1 | CI run 47228265788 on b52cb9f, tag workflow run 47228551502 (first run of the corrected CI lookup), `sha256sum -c`, `gh attestation verify`, local build of the tag | published zip `48a0a209...cdc4` = `SHA256SUMS` = local build; attestation verifies; installed, `gpuforge --version` 0.2.1 by bare name, doctor passes |
+| Release v0.2.2 (record) | release runs 48924254483 (9a3fee4) and 48924335467 (81584b8) failed: the tag was pushed before CI finished; the tag was then moved to 4533107 (run 48926122170, published 2026-12-12 03:37Z) and again to 829ecbd (run 48941187295), which re-uploaded the assets with `--clobber` | published zip `048f8119...b16e` = `SHA256SUMS` on the release; the release body keeps the first run's notes. The tag stays where it is; 0.3.0 makes the workflow wait for CI and refuse a second commit for a published version |
 | Install on the reference machine | `Install.ps1 -Full -SkipTests` from a packaged agent shell, then `gpuforge doctor` through the installed launcher | exit 0, launcher 0.2.0, folder proven outside the app container; doctor passes with warnings for the logon task (registered by 0.1.x with a relative path), Secure Boot and Fast Startup |
 | Doctor on hardware (0.2.0) | `gpuforge doctor` | 0.5 s (was 5.6 s); payload, toolchain, gpu, state pass; system warns on Secure Boot on and Fast Startup on |
 | Unreadable event log | `util.win_events` against a log that does not exist; the same test in the suite | raises; an empty window of the real System log is an empty list |

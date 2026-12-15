@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.3.0] - 2026-12-15
+
+Changed (agent contract)
+
+- `capabilities` is brief by default (command, help, subcommands, about 2.4 KB); `--full` gives every argument
+  and option as before. `facts` leaves out each fact's source unless `--full`; `events` returns the newest 20
+  with messages cut at 120 characters (`--full`: 50 at 200). Default listings stay under 8 KB, and a test
+  holds them there.
+- A usage error now carries top-level `error`, `fix` and `next` in its JSON envelope (stdout only, exit 2).
+  `next` is the help of the command that was called, or the closest command for a mistyped one; never an
+  example that would write.
+- `gpuforge --help` names the global `--json`, `--pretty` and `--elevate` and the exit codes.
+- `doctor` has an install group: the install record and the paths it names, the installed agent skill copies
+  compared with `skills/gpu-forge` by SHA-256, and `GPUFORGE_*` paths that are set but gone. All warnings with
+  a fix, never a red forge.
+- The agent contract lives in AGENTS.md only (its stamped copy in the skill, with a claim about a flag that did
+  not exist, is gone); `CLAUDE.md` points to it.
+
+Fixed
+
+- `gpuforge verify` accepted a CHANGELOG heading without brackets, which the release builder then rejected, and
+  did not read STATE.md at all, so a stale version there passed the gate. It now uses the builder's heading
+  pattern and checks STATE.md and QUALITY.md when they exist.
+- Windows PowerShell 5.1 children (the unlock installer, event-log and BitLocker reads, the elevation helper)
+  no longer inherit a PowerShell 7 `PSModulePath`.
+- Atomic JSON writes and the FireStorm config replace retry briefly when a scanner holds the target (seen as
+  access denied under parallel tests).
+- `Install.ps1` builds the venv from the base interpreter, not from a venv python that happens to be on PATH.
+- The release workflow waits for CI on the tagged commit instead of failing (the early failure is what led to
+  the moved v0.2.2 tag), and refuses to re-publish a version from another commit unless a manual run sets
+  `replace`; a replace also updates the notes.
+
+Tests
+
+- The suite runs in parallel (`tests/run_tests.py`; `--serial` for plain unittest): `gpuforge verify` takes
+  about 20 s instead of 50. `python -m unittest tests.test_cli` works from the repository root.
+- New: usage envelope through a real process (stderr empty), listing byte ceilings, version mirrors, the
+  builder and verify reading the same heading, skill drift by hash, public text names no person or machine,
+  every file the docs name ships in the archive.
+
 ## [0.2.2] - 2026-12-11
 
 AI-first contract: --json accepted on every command, capabilities and plan on every forge, an opt-in stdio MCP bridge (python forge_mcp.py: plan, capabilities, doctor, run), and an agent-contract test in the suite.
