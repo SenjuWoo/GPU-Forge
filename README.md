@@ -156,22 +156,23 @@ FP16 column on top of this.
 
 | Command | Does |
 |---|---|
-| `doctor` | health checks grouped by cause (payload, toolchain, gpu, state, system), each with a fix |
+| `doctor` | health checks grouped by cause (payload, toolchain, gpu, state, system, install), each with a fix; install compares the agent skill copies with the source by hash |
 | `verify [--quick]` | the forge's own gate: data, pins, every documented command against the parser, the test suite; ends in a `failures` list |
 | `plan "<task>"` | route, commands, documents and facts for a request |
-| `facts [--grep x]` | facts with tier (measured / source / reported / doc) and source |
+| `facts [--grep x] [--full]` | facts with tier (measured / source / reported / doc); `--full` adds each source |
 | `card [--pci 10de:2702]` | card identity and unlock admission per route |
 | `oc status / set / lock / reset` | NVML offsets, power limit, clock caps (writes need elevation) |
 | `bench [--quick] [--only ...]` | FP16/BF16/TF32/FP32 TFLOPS, bandwidth, error check, telemetry |
 | `tune [--phases mem,core,uv] [--mem-max n] [--core-max n] [--quick] [--budget min]` | measured sweep with ceilings, restores settings afterwards; `--quick` and `--budget` are for iterating |
 | `preset list / show / apply / validate / from-tune / firestorm` | presets, fixed-point soak and FireStorm export |
 | `persist status / install / run / remove` | re-apply a preset at logon; skipped after an unclean shutdown |
-| `events [--hours n]` | driver resets, bugchecks, unclean shutdowns and WHEA errors from the System log |
+| `events [--hours n] [--full]` | driver resets, bugchecks, unclean shutdowns and WHEA errors from the System log (newest 20; `--full` 50) |
 | `unlock setup / fetch / build / check / install / trial / enable / disable / status / logs / reenroll / uninstall` | the tensor unlock |
 | `setup [--torch] [--unlock] [--all]` | optional parts: CUDA PyTorch for `bench`/`tune`, the verified unlock build; without a switch it reports what is ready |
-| `capabilities` | every command in this version, generated from the parser |
+| `capabilities [--full]` | every command in this version, generated from the parser; `--full` adds every option |
 
-Any command takes `--pretty` (indented JSON) and `--elevate` (run it elevated behind one UAC prompt). `bench`,
+Any command takes `--json` (output is always JSON), `--pretty` (indented JSON) and `--elevate` (run it elevated
+behind one UAC prompt). `bench`,
 `tune` and `preset validate` hold one machine-wide GPU lock while they run, so two loads never share the card;
 a second run exits 3 and names the holder (`--no-lock` runs anyway).
 
