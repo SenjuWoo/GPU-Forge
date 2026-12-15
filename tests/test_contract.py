@@ -287,8 +287,7 @@ class DocumentedFilesShip(unittest.TestCase):
     """Every repository file AGENTS.md, README.md, the skill or docs/ name is in the release archive,
     except the maintainer records that build_release refuses to ship (they are named as checkout-only)."""
     DOCS = ("AGENTS.md", "README.md", "skills/gpu-forge/SKILL.md", "SECURITY.md", "docs/TUNING.md", "docs/UNLOCK.md")
-    REPO_ONLY = ("STATE.md", "PLAN.md", "VALIDATION.md", "QUALITY.md", "tests/", ".github/", "tools/build_release.py",
-                 "WORKSPACE_OWNERSHIP.md")
+    REPO_ONLY = ("STATE.md", "PLAN.md", "VALIDATION.md", "QUALITY.md", "tests/", ".github/", "WORKSPACE_OWNERSHIP.md")
 
     def named(self):
         tracked = set(subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split())

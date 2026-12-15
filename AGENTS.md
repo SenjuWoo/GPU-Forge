@@ -87,7 +87,7 @@ gpuforge events --hours 24         # driver resets / bugchecks / WHEA = not stab
    required) and the version lines of STATE.md and QUALITY.md (checkout-only records); `gpuforge verify`.
 2. Push main; wait for `ci.yml` success on that exact SHA; check CodeQL and Dependabot alerts.
 3. Push tag `vX.Y.Z`, never move it (a mistake is a new patch version). `release.yml` waits for CI, runs the
-   gate, builds with `tools/build_release.py`, attests and publishes zip, manifest and `SHA256SUMS`; it refuses
+   gate, builds the reproducible archive, attests and publishes zip, manifest and `SHA256SUMS`; it refuses
    a second commit for a published version unless run by hand with `replace`.
 4. `gh release download vX.Y.Z`, `sha256sum -c SHA256SUMS`, `gh attestation verify <zip> -R SenjuWoo/GPU-Forge`.
 5. On this PC: `powershell -NoProfile -ExecutionPolicy Bypass -File Install.ps1 -Skills -SkipTests`, then
