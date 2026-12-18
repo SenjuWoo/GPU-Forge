@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "owner": "gpu-forge",
+  "upstreams": [
+    {
+      "id": "gpu-unlock-for-windows",
+      "kind": "github-commit",
+      "source": "Zihao-Wu06/gpu-unlock-for-windows",
+      "tested": "35c302fb39f2baf339de56563b6a5a9a5fb02d0f",
+      "adopt": "tools.lock.json",
+      "note": "Cloned into .gpuforge/upstream; the EFI is rebuilt and must match the pinned hash before the pin moves."
+    },
+    {
+      "id": "zig",
+      "kind": "manual",
+      "source": "https://ziglang.org/download/",
+      "tested": "0.15.2",
+      "adopt": "tools.lock.json",
+      "note": "Compiler pinned by URL and SHA-256 in tools.lock.json (zig.version); the pin moves only through the rebuild gate."
+    },
+    {
+      "id": "pytorch",
+      "kind": "pypi",
+      "source": "torch",
+      "tested": "2.14.1",
+      "adopt": "VALIDATION.md",
+      "note": "Installed unpinned from the official CUDA wheel index by gpuforge setup --torch; 2.14.1+cu126 is the version the benchmark was validated on."
+    },
+    {
+      "id": "nvidia-driver",
+      "kind": "manual",
+      "source": "NVIDIA GeForce driver",
+      "tested": "621.40",
+      "adopt": "VALIDATION.md",
+      "note": "Version shows in gpuforge doctor; NVML offsets and temperature calls were validated on this build."
+    }
+  ]
+}
