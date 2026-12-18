@@ -8,7 +8,9 @@
       "source": "Zihao-Wu06/gpu-unlock-for-windows",
       "tested": "35c302fb39f2baf339de56563b6a5a9a5fb02d0f",
       "adopt": "tools.lock.json",
-      "note": "Cloned into .gpuforge/upstream; the EFI is rebuilt and must match the pinned hash before the pin moves."
+      "note": "Cloned into .gpuforge/upstream; the EFI is rebuilt and must match the pinned hash before the pin moves.",
+      "hold": "35c302f..1e6f605 (af77f15, PR #38: multiple displays) changes the EFI sources but not installer/payload/gpuunlock.efi; upstream efi/README says the shipped file stays until the maintainer rebuilds it, so a pin move cannot reproduce a shipped hash. Lifts when upstream commits the rebuilt payload (PLAN P1).",
+      "hold_at": "1e6f605acf55273d337797b676e38d3b24ac2013"
     },
     {
       "id": "zig",
@@ -16,7 +18,9 @@
       "source": "https://ziglang.org/download/",
       "tested": "0.15.2",
       "adopt": "tools.lock.json",
-      "note": "Compiler pinned by URL and SHA-256 in tools.lock.json (zig.version); the pin moves only through the rebuild gate."
+      "note": "Compiler pinned by URL and SHA-256 in tools.lock.json (zig.version); the pin moves only through the rebuild gate. Latest version shows in https://ziglang.org/download/index.json (the GitHub releases of ziglang/zig stopped at 0.15.1 after the move to Codeberg, so no machine-checked kind fits).",
+      "hold": "Upstream efi/README states the shipped gpuunlock.efi (e2780f1a...c231) is reproduced byte for byte with Zig 0.15.2; another compiler gives another binary and unlock build must match the pinned hash. Lifts when upstream rebuilds its payload with a newer Zig and names it.",
+      "hold_at": "0.17.1"
     },
     {
       "id": "pytorch",
@@ -24,7 +28,9 @@
       "source": "torch",
       "tested": "2.14.1",
       "adopt": "VALIDATION.md",
-      "note": "Installed unpinned from the official CUDA wheel index by gpuforge setup --torch; 2.14.1+cu126 is the version the benchmark was validated on."
+      "note": "Installed unpinned from the official CUDA wheel index by gpuforge setup --torch; 2.14.1+cu126 is the version the benchmark was validated on.",
+      "hold": "On 2026-12-17 the cu126 and cu130 indexes setup --torch tries first stop at torch 2.14.1 for Windows, so setup still installs 2.14.1; 2.16.0 Windows wheels exist only on cu132 (572 MB wheel, over the 500 MB download limit for this check) and the bench python here is 2.14.1+cu130. Lifts when cu126/cu130 publish 2.16, or a cu132 2.16.0 bench --quick run is recorded in VALIDATION.md.",
+      "hold_at": "2.16.0"
     },
     {
       "id": "nvidia-driver",
