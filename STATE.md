@@ -9,6 +9,7 @@
   `84a06cedbef7e08909b48be171b3b6da9704fdc798b141e8906f045111904f97` (= `SHA256SUMS` = local build;
   attestation verifies). Installed on the reference machine; doctor install group passes. Rollback: tag
   `v0.2.2` (its tag was moved twice before 0.3.0, see VALIDATION.md; it stays as it is).
+- **After v0.3.0 on main** (maintainer runbook only, no release): AGENTS.md gained the learning-loop rule (2026-12-18): lessons are judged on their merits, and what is learned about another owner's work goes to that owner through the bundle's `lesson.py drop`.
 
 ## Next action
 - Hardware (owner): the driver events below (PLAN H1).
