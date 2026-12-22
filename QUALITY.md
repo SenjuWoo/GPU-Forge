@@ -5,7 +5,7 @@ tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
 Version: 0.4.0
-Commit: d7e6ab8d21b4
+Commit: 42242d02ffb4
 Date: 2026-12-22
 Assessor: claude-opus-5-6, the 0.4.0 build session (the builder, not a fresh reader): scores rest on the runs named below
 Verdict: usable-with-gaps
@@ -18,7 +18,7 @@ Bar: MSI Afterburner's OC Scanner with nvidia-smi for tuning evidence; the upstr
 | Robustness (crashes, unreadable state, bad input) | 4 | run: dead-man check on the card, stock clocks 0.11 s after the tuner was killed; seen: the logon guard turned itself off after the 12-10 bugcheck; cmd: safety tests in gpuforge verify (the 67/67 mutation run is not repeatable) |
 | Code and data health | 4 | cmd: gpuforge verify exit 0 (compile, data, pins, 167 documented commands against the parser, 135 tests) |
 | Install, docs and packaging | 4 | run: fresh install from the 0.3.0 archive under Windows PowerShell 5.1 (the installer is unchanged in 0.4.0); cmd: installer round trips and the archive test in the suite |
-| Agent surface (contract, routes, listings, usage errors) | 4 | run: 83 requests with their expected route through `plan`, all as expected, and 37 more fault reports written afterwards, none sent to a sweep; cmd: tests/test_contract.py (usage envelope through a real process, byte ceilings, AGENTS.md as the one home) |
+| Agent surface (contract, routes, listings, usage errors) | 4 | run: 83 requests with their expected route through `plan`, all as expected, and 39 more fault reports written afterwards (3 still reached the sweep on the first try, none after the list grew); cmd: tests/test_contract.py (usage envelope through a real process, byte ceilings, AGENTS.md as the one home) |
 | Evidence (run, not assumed) | 3 | cmd: offline gate; run: unlock build reproduced the pinned EFI again (2026-12-22), oc status live block read on the card; the tune, soak and bench code of 0.2.0 and later has never run on the card under load, and 0.4.0 has not been through CI |
 
 Scores: 1 broken, 2 works in part, 3 works with clear gaps, 4 good with small
