@@ -104,8 +104,8 @@ def c_plan(a, out):
     from . import knowledge
     r = knowledge.plan(" ".join(a.request))
     if not r["matched"]:
-        out.gaps.append("no route matched this request, so the status route is shown: name the job "
-                        "(unlock, tune / overclock / undervolt, bench) or see 'gpuforge capabilities'")
+        out.gaps.append("no route matched this request, so the status route is shown: name the job (unlock, crash / unstable, "
+                        "back to stock, slow / throttling, tune / undervolt, AI speed, bench) or see 'gpuforge capabilities'")
     return r
 
 
@@ -113,6 +113,9 @@ def c_plan(a, out):
 def c_facts(a, out):
     from . import knowledge
     fs = knowledge.facts(a.grep, a.topic)
+    if not fs:
+        out.gaps.append(f"no fact matches '{a.grep or a.topic}': the forge records only what it measured or read in a source")
+        return {"facts": [], "ids": [f["id"] for f in knowledge.facts(None, a.topic)], "next": "gpuforge facts --grep <word from an id>"}
     if a.full:
         return {"facts": fs}
     return {"facts": [{k: v for k, v in f.items() if k != "source"} for f in fs],

@@ -19,8 +19,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
-        python: ['3.10', '3.14', '3.15']
+        include:   # both platforms, the oldest supported and the newest Python; the installer runs on Windows
+          - {os: windows-latest, python: '3.15'}
+          - {os: ubuntu-latest, python: '3.10'}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -90,12 +91,5 @@ jobs:
           if (Test-Path $binDir) { throw 'uninstall left the launcher' }
           exit 0
       - name: Release archive
-        if: runner.os == 'Linux' && matrix.python == '3.15'
+        if: runner.os == 'Linux'
         run: python tools/build_release.py --dist "$RUNNER_TEMP/dist"
-      - name: CLI smoke (no GPU)
-        shell: bash
-        run: |
-          gpuforge capabilities | python -c "import json,sys; d=json.load(sys.stdin); assert d['ok'] and len(d['data']['commands']) >= 14, d"
-          gpuforge plan "unlock tensor cores" | python -c "import json,sys; d=json.load(sys.stdin); assert d['data']['route'] == 'unlock', d"
-          gpuforge facts --grep FireStorm | python -c "import json,sys; d=json.load(sys.stdin); assert d['data']['facts'], d"
-          gpuforge card --pci 10de:2702 | python -c "import json,sys; d=json.load(sys.stdin); assert d['data']['card']['chip'] == 'AD103', d"

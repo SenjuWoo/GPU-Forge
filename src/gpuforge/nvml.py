@@ -25,6 +25,21 @@ class _ClockOffset(C.Structure):  # nvmlClockOffset_v1
 _CLOCK_OFFSET_V1 = C.sizeof(_ClockOffset) | (1 << 24)
 
 
+# nvml.h, nvmlClocksEventReason*: what holds the clocks at this moment
+CLOCK_REASONS = {0x1: "idle", 0x2: "app_clocks", 0x4: "sw_power_cap", 0x8: "hw_slowdown", 0x10: "sync_boost",
+                 0x20: "sw_thermal", 0x40: "hw_thermal", 0x80: "hw_power_brake", 0x100: "display_clocks",
+                 0x200: "board_limit", 0x400: "reliability"}
+
+
+def clock_reasons(mask):
+    """Names for an NVML clock event mask; a bit newer than this table stays visible as hex."""
+    return [CLOCK_REASONS.get(1 << i, hex(1 << i)) for i in range(64) if mask >> i & 1]
+
+
+class _Memory(C.Structure):  # nvmlMemory_t
+    _fields_ = [("total", C.c_ulonglong), ("free", C.c_ulonglong), ("used", C.c_ulonglong)]
+
+
 class _Temperature(C.Structure):  # nvmlTemperature_v1_t
     _fields_ = [("version", C.c_uint), ("sensorType", C.c_int), ("temperature", C.c_int)]
 
@@ -99,17 +114,16 @@ class Nvml:
                    "vendor": f"{p.pciDeviceId & 0xffff:04x}", "device": f"{p.pciDeviceId >> 16:04x}",
                    "subsystem": f"{p.pciSubSystemId & 0xffff:04x}:{p.pciSubSystemId >> 16:04x}",
                    "bus_id": p.busId.decode()}
-        mem = None
-
-        class Memory(C.Structure):
-            _fields_ = [("total", C.c_ulonglong), ("free", C.c_ulonglong), ("used", C.c_ulonglong)]
-        m = Memory()
-        if self.lib.nvmlDeviceGetMemoryInfo(self.dev, C.byref(m)) == 0:
-            mem = round(m.total / (1 << 20))
+        m = self.memory()
+        mem = round(m.total / (1 << 20)) if m else None
         drv = C.create_string_buffer(80)
         self.lib.nvmlSystemGetDriverVersion(drv, 80)
         return {"name": self._str("nvmlDeviceGetName"), "vbios": self._str("nvmlDeviceGetVbiosVersion"),
                 "driver": drv.value.decode(), "vram_mib": mem, "pci": pci}
+
+    def memory(self):
+        m = _Memory()
+        return m if self.lib.nvmlDeviceGetMemoryInfo(self.dev, C.byref(m)) == 0 else None
 
     # --- state -------------------------------------------------------------------
     def offset(self, clock):
@@ -153,11 +167,30 @@ class Nvml:
             time.sleep(0.1)
         return round(sum(vals) / len(vals), 1) if vals else None
 
+    def limited_by(self):
+        """What holds the clocks right now, or None when the driver does not say (the older name of the
+        call is tried where the current one is missing)."""
+        v = C.c_ulonglong()
+        for fn in ("nvmlDeviceGetCurrentClocksEventReasons", "nvmlDeviceGetCurrentClocksThrottleReasons"):
+            try:
+                rc = getattr(self.lib, fn)(self.dev, C.byref(v))
+            except AttributeError:
+                continue
+            return clock_reasons(v.value) if rc == 0 else None
+        return None
+
+    def live(self):
+        """One sample of what the card is doing now: only meaningful while the workload in question runs."""
+        m = self.memory()
+        return {"gpu_percent": self.utilization(), "limited_by": self.limited_by(),
+                "vram_used_mib": round(m.used / (1 << 20)) if m else None,
+                "vram_free_mib": round(m.free / (1 << 20)) if m else None}
+
     def status(self):
         core, mem = self.offset(CLOCK_GRAPHICS), self.offset(CLOCK_MEM)
         return {"identity": self.identity(), "core_offset": core, "mem_offset_nvml": mem,
                 "mem_offset_firestorm": (mem.get("offset") // 2) if "offset" in mem else None,
-                "power": self.power(), "clocks": self.clocks()}
+                "power": self.power(), "clocks": self.clocks(), "live": self.live()}
 
     # --- writes (admin) ----------------------------------------------------------
     def set_offset(self, clock, mhz):

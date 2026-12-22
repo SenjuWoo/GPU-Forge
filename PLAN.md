@@ -1,11 +1,11 @@
-# PLAN - GPU-Forge 0.3.0
+# PLAN - GPU-Forge 0.4.0
 
 Live rows only: finished work leaves at release (CHANGELOG.md and git keep it). Decisions: DECISIONS.md.
 
 | ID | Task | Status | Owner | Verify | Note |
 |---|---|---|---|---|---|
-| H1 | Driver events with the `daily` preset: bugcheck 0x133 on 2026-12-10, nvlddmkm 153/13 events through 2026-12-15 | pending | owner (GPU load + UAC prompt) | `gpuforge preset validate daily` with the card idle; `gpuforge events --hours 72` | lower the preset if it fails or the events continue; until then FireStorm stock is the cautious choice |
-| H2 | 0.2.x/0.3.0 tune, soak and bench paths on the card under load | pending | owner (GPU load) | `gpuforge tune --quick --budget 8`, `gpuforge bench --quick` | offline suite only so far |
+| H1 | Driver events with the `daily` preset: bugcheck 0x133 on 2026-12-10, nvlddmkm 153/13 events through 2026-12-19 | pending | owner (GPU load + UAC prompt) | `gpuforge preset validate daily` with the card idle; `gpuforge events --hours 72` | lower the preset if it fails or the events continue; first FireStorm to stock: since 12-10 the live offsets come from its own profile, not from a forge preset |
+| H2 | 0.2.0 and later: tune, soak and bench paths on the card under load | pending | owner (GPU load) | `gpuforge tune --quick --budget 8`, `gpuforge bench --quick` | offline suite only so far |
 | T8 | Unlock prerequisites (Secure Boot off, Fast Startup off) | pending | owner | `gpuforge unlock check` | deferred: Secure Boot stays on for anti-cheat games |
 | T9 | Unlock install + trial + A/B bench | pending | owner (reboots) | `gpuforge unlock status` | after T8 |
 | P1 | Upstream pin 35c302f -> next rebuilt payload (multi-monitor support upstream) | waiting on upstream | maintainer | `gpuforge unlock build` reproduces the new pinned hash | then relax the one-adapter / one-monitor doctor warnings together with the pin |

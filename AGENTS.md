@@ -47,7 +47,7 @@ gpuforge unlock enable --confirm   # only after a verified trial
 
 Tuning (games and AI):
 ```
-gpuforge oc status
+gpuforge oc status                 # under load: live.limited_by, live.gpu_percent
 gpuforge tune                      # elevated, ~12 min, restores the original values
 gpuforge tune --quick --budget 8   # iterating only; never preset evidence
 gpuforge preset from-tune          # presets from the newest results, clamped by every recorded failure
@@ -73,7 +73,7 @@ gpuforge events --hours 24         # driver resets / bugchecks / WHEA = not stab
 - BIOS changes (Secure Boot, iGPU), BitLocker and reboots are the user's. The agent prepares and checks.
 - A preset is `measured` only with a tune file behind it; compute stress is not a game run - say so.
 - Tuning safety: never leave a value under test applied with `oc set`; never raise `--mem-max` /
-  `--core-max` toward a recorded failure to "confirm" it. After any crash: `gpuforge doctor`, `gpuforge events`.
+  `--core-max` toward a recorded failure to "confirm" it. After any crash: `gpuforge plan "it crashed"`, no sweep.
 - An `inconclusive` step is not a failure of the card: fix the cause (other GPU programs, missing torch) and run
   again. After an unfinished sweep, `gpuforge oc reset --elevate` writes stock values and closes the journal.
   `tools/deadman-check.py` (elevated) checks the worker's stock-clock fallback on new hardware.
@@ -95,5 +95,5 @@ gpuforge events --hours 24         # driver resets / bugchecks / WHEA = not stab
 
 ## Learning loop
 
-Read `lesson-inbox/` first; judge each lesson on its merits, then `lesson.py done`. What the next agent should
-not rediscover about another owner's work goes to that owner via the bundle's `lesson.py drop <owner>`.
+Read `lesson-inbox/` first; judge each lesson on its merits, then `lesson.py done`. Findings about another
+owner's work: the bundle's `lesson.py drop <owner>`.

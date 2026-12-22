@@ -161,7 +161,7 @@ FP16 column on top of this.
 | `plan "<task>"` | route, commands, documents and facts for a request |
 | `facts [--grep x] [--full]` | facts with tier (measured / source / reported / doc); `--full` adds each source |
 | `card [--pci 10de:2702]` | card identity and unlock admission per route |
-| `oc status / set / lock / reset` | NVML offsets, power limit, clock caps (writes need elevation) |
+| `oc status / set / lock / reset` | NVML offsets, power limit, clock caps, and live: load, free VRAM and what limits the clocks (writes need elevation) |
 | `bench [--quick] [--only ...]` | FP16/BF16/TF32/FP32 TFLOPS, bandwidth, error check, telemetry |
 | `tune [--phases mem,core,uv] [--mem-max n] [--core-max n] [--quick] [--budget min]` | measured sweep with ceilings, restores settings afterwards; `--quick` and `--budget` are for iterating |
 | `preset list / show / apply / validate / from-tune / firestorm` | presets, fixed-point soak and FireStorm export |

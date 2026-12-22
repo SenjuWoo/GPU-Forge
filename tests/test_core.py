@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from gpuforge import __version__, bench, cli, knowledge, presets, setup, unlock  # noqa: E402
+from gpuforge import __version__, bench, cli, knowledge, nvml, presets, setup, unlock  # noqa: E402
 from gpuforge.util import load_json  # noqa: E402
 
 
@@ -58,9 +58,34 @@ class Contract(unittest.TestCase):
 
 class Knowledge(unittest.TestCase):
     def test_plan_routes(self):
-        self.assertEqual(knowledge.plan("unlock tensor cores on my 4080 super")["route"], "unlock")
-        self.assertEqual(knowledge.plan("best stable overclock for gaming")["route"], "tune")
-        self.assertEqual(knowledge.plan("benchmark tflops")["route"], "bench")
+        """Requests as people type them. A fault report or an undo must never be answered with a sweep:
+        tune drives the card up to a failure on purpose."""
+        for route, requests in {
+            "unlock": ("unlock tensor cores on my 4080 super", "black screen after the unlock trial"),
+            "unstable": ("my pc crashed while gaming", "my overclock crashes in one game", "driver reset in the event log",
+                         "screen flickers, then the driver stopped responding", "games keep freezing"),
+            "stock": ("restore stock clocks", "remove my overclock", "undo the undervolt", "reset to default"),
+            "slow": ("why is my fps low", "is my card throttling", "games stutter"),
+            "tune": ("best stable overclock for gaming", "best overclock that doesn't crash", "undervolt my 4080 super",
+                     "make my games run cooler", "best stable overclock for gaming and ComfyUI"),
+            "ai": ("generate images faster with flux", "is my gpu good for a local llm", "speed up stable diffusion"),
+            "bench": ("benchmark tflops",),
+            "status": ("how much vram do I have free", "what is applied on my card"),
+        }.items():
+            for request in requests:
+                with self.subTest(request=request):
+                    r = knowledge.plan(request)
+                    self.assertEqual((r["route"], r["matched"]), (route, True))
+                    if route in ("unstable", "stock", "slow"):
+                        self.assertFalse([s for s in r["steps"] if s.startswith("gpuforge tune")])
+
+    def test_facts_search_takes_words_in_any_order_and_a_miss_says_what_exists(self):
+        _, doc = run_cli("facts", "--grep", "offset units memory")
+        self.assertIn("mem-offset-units", [f["id"] for f in doc["data"]["facts"]])
+        code, doc = run_cli("facts", "--grep", "zzz")
+        self.assertEqual((code, doc["data"]["facts"]), (0, []))
+        self.assertIn("mem-offset-units", doc["data"]["ids"])
+        self.assertTrue(doc["gaps"])
 
     def test_4080s_admission(self):
         c = knowledge.card("10de:2702")
@@ -76,6 +101,45 @@ class Knowledge(unittest.TestCase):
         ids = set(re.findall(r"\{0x([0-9a-f]{4}),0x19[234]", app.read_text(encoding="utf-8", errors="replace")))
         ours = {c["pci"].split(":")[1] for c in knowledge.cards()["cards"] if c["unlock"].get("ada-windows") != "none"}
         self.assertEqual(ids, ours)
+
+
+class LiveReading(unittest.TestCase):
+    """What 'oc status' says about the running workload, through the real Nvml class on a stand-in driver."""
+
+    def card(self, missing=()):
+        import ctypes as C
+
+        def reasons(dev, out):
+            out._obj.value = 0x4 | 0x20 | 1 << 40
+            return 0
+
+        def memory(dev, out):
+            out._obj.total, out._obj.used, out._obj.free = (n << 20 for n in (16376, 15000, 1376))
+            return 0
+
+        def util(dev, out):
+            out._obj.gpu = 97
+            return 0
+        calls = {"nvmlDeviceGetCurrentClocksEventReasons": reasons, "nvmlDeviceGetCurrentClocksThrottleReasons": reasons,
+                 "nvmlDeviceGetMemoryInfo": memory, "nvmlDeviceGetUtilizationRates": util}
+
+        class Lib:
+            def __getattr__(self, name):
+                if name in missing or name not in calls:
+                    raise AttributeError(name)
+                return calls[name]
+        n = nvml.Nvml.__new__(nvml.Nvml)
+        n.lib, n.dev = Lib(), C.c_void_p()
+        return n
+
+    def test_limits_load_and_vram(self):
+        want = {"gpu_percent": 97, "limited_by": ["sw_power_cap", "sw_thermal", hex(1 << 40)],
+                "vram_used_mib": 15000, "vram_free_mib": 1376}
+        self.assertEqual(self.card().live(), want)
+        old = "nvmlDeviceGetCurrentClocksEventReasons"
+        self.assertEqual(self.card(missing=(old,)).live(), want, "an older driver only has the ThrottleReasons name")
+        gone = self.card(missing=(old, "nvmlDeviceGetCurrentClocksThrottleReasons"))
+        self.assertIsNone(gone.live()["limited_by"], "not readable is not 'nothing limits it'")
 
 
 class Presets(unittest.TestCase):

@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.4.0] - 2026-12-22
+
+Added
+
+- `gpuforge oc status` has a `live` block: GPU load, used and free VRAM, and `limited_by`, the driver's own answer
+  to what holds the clocks right now (`idle`, `sw_power_cap`, `sw_thermal`, `hw_thermal`, `hw_slowdown`, ...).
+  Read it while the game or job runs. Works without administrator rights.
+- `gpuforge plan` has routes for a crashing or freezing PC, for going back to stock, for "why is it slow" and
+  for AI speed (image generation, LLMs, training), next to unlock, tune, bench and status.
+
+Fixed
+
+- `gpuforge plan "my pc crashed while gaming"` answered with a full overclocking sweep, which drives the card up
+  to a failure. A fault report now leads to the event log, stock clocks and a soak of the suspected preset, and
+  a request to remove an overclock leads to `oc reset` and the logon task. Low frame rates lead to a reading
+  under load before any tuning.
+- `gpuforge facts --grep` finds facts by words in any order, and a search without a hit lists the facts that exist
+  instead of an empty answer.
+
 ## [0.3.0] - 2026-12-15
 
 Changed (agent contract)

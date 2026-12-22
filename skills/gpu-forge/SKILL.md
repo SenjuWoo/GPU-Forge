@@ -1,6 +1,6 @@
 ---
 name: gpu-forge
-description: Use for NVIDIA GeForce work on Windows with the gpuforge CLI - tensor-core unlock (RTX 40 via a pinned, reproducibly rebuilt UEFI port), measured overclock/undervolt tuning, presets (including Zotac FireStorm profile slots), GPU benchmarks and stability evidence. Use when the user asks to unlock FP16/BF16 speed, overclock, undervolt, tune for gaming or AI image generation, or check GPU stability.
+description: Use for NVIDIA GeForce work on Windows with the gpuforge CLI - tensor-core unlock (RTX 40 via a pinned, reproducibly rebuilt UEFI port), measured overclock/undervolt tuning, presets (including Zotac FireStorm profile slots), GPU benchmarks and stability evidence. Use when the user asks to unlock FP16/BF16 speed, overclock, undervolt, tune for gaming or AI image generation, go back to stock clocks, find out why the GPU is slow or throttling, or check GPU stability after crashes.
 ---
 
 # GPU-Forge
@@ -13,7 +13,8 @@ one JSON object; read `errors[].fix`. `gpuforge capabilities` lists every comman
 - Never install the unlock without `gpuforge unlock build` reporting `reproduced: true`.
 - BIOS changes, BitLocker and reboots are the user's; prepare them with `gpuforge unlock check` and hand over the exact steps from `docs/UNLOCK.md`.
 - Writes need elevation (NVML returns 4 otherwise): add `--elevate` to one command, or batch with `tools/elevated-session.ps1 -Steps "a;b;c"` (one UAC prompt either way).
-- Tuning runs toward failure by nature. Use `gpuforge tune` with its defaults (ceilings, load-gated clocks, failure memory); do not hand-apply untested offsets with `oc set`, and do not raise `--mem-max` / `--core-max` toward a recorded failure. After a crash: `gpuforge doctor`, `gpuforge events`, then tune again.
+- Tuning runs toward failure by nature. Use `gpuforge tune` with its defaults (ceilings, load-gated clocks, failure memory); do not hand-apply untested offsets with `oc set`, and do not raise `--mem-max` / `--core-max` toward a recorded failure. After a crash follow `gpuforge plan "it crashed"` (events, stock clocks, then a soak): a sweep is not a diagnosis.
+- Slow or throttling: `gpuforge oc status` while the workload runs; `live.limited_by` and `live.gpu_percent` say whether the card is the limit at all.
 - `gpuforge preset validate <id>` soaks a preset before you recommend it. `tune --quick` results are for iterating and never back a preset.
 - `bench`, `tune` and `preset validate` take the machine's GPU lock; on exit 3 naming a holder, wait for that run.
 - Memory offset units: NVML/Afterburner = 2 x FireStorm.
