@@ -59,15 +59,27 @@ class Contract(unittest.TestCase):
 class Knowledge(unittest.TestCase):
     def test_plan_routes(self):
         """Requests as people type them. A fault report or an undo must never be answered with a sweep:
-        tune drives the card up to a failure on purpose."""
+        tune drives the card up to a failure on purpose. A fault that is only named (doesn't crash, after a
+        reboot) stays the tuning request it is."""
         for route, requests in {
             "unlock": ("unlock tensor cores on my 4080 super", "black screen after the unlock trial"),
             "unstable": ("my pc crashed while gaming", "my overclock crashes in one game", "driver reset in the event log",
-                         "screen flickers, then the driver stopped responding", "games keep freezing"),
-            "stock": ("restore stock clocks", "remove my overclock", "undo the undervolt", "reset to default"),
+                         "screen flickers, then the driver stopped responding", "games keep freezing",
+                         "my pc restarts when I play games", "pc turned off during a game",
+                         "computer shut down while gaming", "my game closes by itself", "the game keeps dying",
+                         "pc rebooted after I applied the preset", "screen went black while gaming",
+                         "system hard locks when gaming", "why does my game close",
+                         "gpu fan screams and pc shuts off", "my gpu is overheating", "the pc reboots under load",
+                         "games froze and I held the power button", "monitor loses signal in games",
+                         "why does my pc turn off when I use the overclock", "kicked to desktop in every game",
+                         "my pc won't stop crashing", "I can\u2019t overclock without my pc restarting",
+                         "my pc does not crash, it reboots", "I restarted but games still crash"),
+            "stock": ("restore stock clocks", "remove my overclock", "turn off my overclock", "undo the undervolt", "reset to default"),
             "slow": ("why is my fps low", "is my card throttling", "games stutter"),
             "tune": ("best stable overclock for gaming", "best overclock that doesn't crash", "undervolt my 4080 super",
-                     "make my games run cooler", "best stable overclock for gaming and ComfyUI"),
+                     "make my games run cooler", "best stable overclock for gaming and ComfyUI",
+                     "overclock without crashing or freezing", "overclock without my pc restarting",
+                     "keep my undervolt after a reboot", "more fps", "best settings for gaming"),
             "ai": ("generate images faster with flux", "is my gpu good for a local llm", "speed up stable diffusion"),
             "bench": ("benchmark tflops",),
             "status": ("how much vram do I have free", "what is applied on my card"),
@@ -78,6 +90,8 @@ class Knowledge(unittest.TestCase):
                     self.assertEqual((r["route"], r["matched"]), (route, True))
                     if route in ("unstable", "stock", "slow"):
                         self.assertFalse([s for s in r["steps"] if s.startswith("gpuforge tune")])
+        # no word list is complete: a fault told in words the list lacks still must not reach the sweep
+        self.assertEqual(knowledge.plan("my game does something odd")["route"], "status")
 
     def test_facts_search_takes_words_in_any_order_and_a_miss_says_what_exists(self):
         _, doc = run_cli("facts", "--grep", "offset units memory")
@@ -106,12 +120,12 @@ class Knowledge(unittest.TestCase):
 class LiveReading(unittest.TestCase):
     """What 'oc status' says about the running workload, through the real Nvml class on a stand-in driver."""
 
-    def card(self, missing=()):
+    def card(self, missing=(), reasons_rc=0):
         import ctypes as C
 
         def reasons(dev, out):
-            out._obj.value = 0x4 | 0x20 | 1 << 40
-            return 0
+            out._obj.value = 0x4 | 0x20 | 1 << 40 if reasons_rc == 0 else 0
+            return reasons_rc
 
         def memory(dev, out):
             out._obj.total, out._obj.used, out._obj.free = (n << 20 for n in (16376, 15000, 1376))
@@ -140,6 +154,17 @@ class LiveReading(unittest.TestCase):
         self.assertEqual(self.card(missing=(old,)).live(), want, "an older driver only has the ThrottleReasons name")
         gone = self.card(missing=(old, "nvmlDeviceGetCurrentClocksThrottleReasons"))
         self.assertIsNone(gone.live()["limited_by"], "not readable is not 'nothing limits it'")
+        refused = self.card(reasons_rc=3)   # NVML_ERROR_NOT_SUPPORTED
+        self.assertIsNone(refused.live()["limited_by"], "a refused call is not 'nothing limits it'")
+
+    def test_oc_status_shows_it(self):
+        """The command itself: the block has to reach the envelope, not only exist on the class."""
+        from unittest import mock
+        n = self.card()
+        with mock.patch.object(nvml, "Nvml", lambda *a: n), mock.patch.multiple(
+                n, identity=dict, offset=lambda clock: {"offset": 0}, power=dict, clocks=dict):
+            code, doc = run_cli("oc", "status")
+        self.assertEqual((code, doc["data"].get("live")), (0, n.live()))
 
 
 class Presets(unittest.TestCase):

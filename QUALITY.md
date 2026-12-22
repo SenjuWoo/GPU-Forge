@@ -16,9 +16,9 @@ Bar: MSI Afterburner's OC Scanner with nvidia-smi for tuning evidence; the upstr
 | Works as asked (unlock, tune, presets, bench end to end) | 3 | run: sweeps, four preset soaks and benches on the reference card (evidence/), unlock build reproduced the pinned EFI; the unlock install and trial never ran on hardware (Secure Boot stays on) |
 | Output quality (presets the card holds) | 3 | run: four soaks passed; seen: bugcheck 0x133 on 2026-12-10 with daily armed and nvlddmkm 153/13 events through 2026-12-19 (gpuforge events), cause not known |
 | Robustness (crashes, unreadable state, bad input) | 4 | run: dead-man check on the card, stock clocks 0.11 s after the tuner was killed; seen: the logon guard turned itself off after the 12-10 bugcheck; cmd: safety tests in gpuforge verify (the 67/67 mutation run is not repeatable) |
-| Code and data health | 4 | cmd: gpuforge verify exit 0 (compile, data, pins, 143 documented commands against the parser, 134 tests) |
+| Code and data health | 4 | cmd: gpuforge verify exit 0 (compile, data, pins, 167 documented commands against the parser, 135 tests) |
 | Install, docs and packaging | 4 | run: fresh install from the 0.3.0 archive under Windows PowerShell 5.1 (the installer is unchanged in 0.4.0); cmd: installer round trips and the archive test in the suite |
-| Agent surface (contract, routes, listings, usage errors) | 4 | run: 37 requests as people type them through `plan`, each route read; cmd: tests/test_contract.py (usage envelope through a real process, byte ceilings, AGENTS.md as the one home) |
+| Agent surface (contract, routes, listings, usage errors) | 4 | run: 83 requests with their expected route through `plan`, all as expected, and 37 more fault reports written afterwards, none sent to a sweep; cmd: tests/test_contract.py (usage envelope through a real process, byte ceilings, AGENTS.md as the one home) |
 | Evidence (run, not assumed) | 3 | cmd: offline gate; run: unlock build reproduced the pinned EFI again (2026-12-22), oc status live block read on the card; the tune, soak and bench code of 0.2.0 and later has never run on the card under load, and 0.4.0 has not been through CI |
 
 Scores: 1 broken, 2 works in part, 3 works with clear gaps, 4 good with small

@@ -13,9 +13,10 @@ Added
 Fixed
 
 - `gpuforge plan "my pc crashed while gaming"` answered with a full overclocking sweep, which drives the card up
-  to a failure. A fault report now leads to the event log, stock clocks and a soak of the suspected preset, and
-  a request to remove an overclock leads to `oc reset` and the logon task. Low frame rates lead to a reading
-  under load before any tuning.
+  to a failure. A fault report (crash, freeze, restart, shutdown, black screen, a game that closes, overheating)
+  now leads to the event log, stock clocks and a soak of the suspected preset, and a request to remove an
+  overclock leads to `oc reset` and the logon task. Low frame rates lead to a reading under load before any
+  tuning. The word "game" alone no longer picks the sweep, so a fault told in unknown words gets a status check.
 - `gpuforge facts --grep` finds facts by words in any order, and a search without a hit lists the facts that exist
   instead of an empty answer.
 
