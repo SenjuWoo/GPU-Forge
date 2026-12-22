@@ -5,7 +5,7 @@ tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
 Version: 0.4.0
-Commit: PENDING
+Commit: d7e6ab8d21b4
 Date: 2026-12-22
 Assessor: claude-opus-5-6, the 0.4.0 build session (the builder, not a fresh reader): scores rest on the runs named below
 Verdict: usable-with-gaps
